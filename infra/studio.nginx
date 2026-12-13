@@ -1,0 +1,40 @@
+server {
+ listen 80 default_server;
+ server_name luka77.cn www.luka77.cn;
+ location ^~ /.well-known/acme-challenge/ { root /var/www/studio-acme; }
+ location ~ ^/appstudio(/|$) {
+   if ($host !~ ^(www\.)?luka77\.cn$) { return 404; }
+   return 308 https://$host$request_uri;
+ }
+ location / { return 404; }
+}
+server {
+ listen 443 ssl;
+ listen 4443 ssl;
+ server_name luka77.cn www.luka77.cn;
+ ssl_certificate /etc/letsencrypt/live/luka77.cn/fullchain.pem;
+ ssl_certificate_key /etc/letsencrypt/live/luka77.cn/privkey.pem;
+ ssl_protocols TLSv1.2 TLSv1.3;
+ if ($host !~ ^(www\.)?luka77\.cn$) { return 404; }
+ proxy_buffering off;
+ proxy_http_version 1.1;
+ proxy_read_timeout 300s;
+ proxy_set_header Connection "";
+ location ~ ^/appstudio(/|$) {
+   if ($server_port != 443) { return 404; }
+   proxy_set_header Host $host;
+   proxy_set_header X-Real-IP $remote_addr;
+   proxy_set_header X-Forwarded-Proto https;
+   proxy_set_header Connection "";
+   proxy_pass http://127.0.0.1:3000;
+ }
+ location = /frame {
+   if ($server_port != 4443) { return 404; }
+   proxy_set_header Host 106.55.244.235:4000;
+   proxy_set_header Cookie "";
+   proxy_set_header X-Real-IP $remote_addr;
+   proxy_set_header X-Forwarded-Proto https;
+   proxy_pass http://127.0.0.1:4000;
+ }
+ location / { return 404; }
+}

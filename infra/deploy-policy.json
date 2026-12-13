@@ -1,0 +1,20 @@
+{
+  "version": "2.0",
+  "statement": [
+    {
+      "effect": "allow",
+      "action": [
+        "cvm:DescribeImages", "cvm:DescribeInstances", "cvm:DescribeInstancesStatus", "cvm:DescribeZones",
+        "cvm:DescribeInstanceTypeConfigs", "cvm:DescribeZoneInstanceConfigInfos", "cvm:InquiryPriceRunInstances",
+        "cvm:DescribeKeyPairs", "cvm:ImportKeyPair", "cvm:RunInstances",
+        "cvm:ImportInstancesActionTimer", "cvm:DescribeInstancesActionTimer",
+        "vpc:DescribeVpcs", "vpc:CreateVpc", "vpc:DescribeSubnetEx", "vpc:CreateSubnet",
+        "cvm:DescribeSecurityGroups", "cvm:CreateSecurityGroup",
+        "cvm:DescribeSecurityGroupPolicies", "cvm:CreateSecurityGroupPolicy",
+        "vpc:DescribeRouteTable", "tag:DescribeResourceTagsByResourceIds"
+      ],
+      "resource": ["*"],
+      "condition": {"string_equal": {"qcs:region": ["ap-guangzhou"]}}
+    }
+  ]
+}

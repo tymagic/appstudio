@@ -1,0 +1,234 @@
+import http from 'node:http'
+import ts from 'typescript'
+import {chromium} from 'playwright-core'
+import {shell} from './frame-html.mjs'
+import {rmSync} from 'node:fs'
+const socket=process.env.CHECK_SOCKET
+const app='App.tsx'
+// Only change a validator when its success convention and the consuming state agree.
+function validatorRepair(program,diagnostics,source){
+ const checker=program.getTypeChecker(),file=program.getSourceFile(app)
+ const edits=new Map()
+ for(const d of diagnostics){
+  if(d.file!==file||d.code!==2345||!ts.flattenDiagnosticMessageText(d.messageText,' ').includes('SetStateAction<string>'))continue
+  let node=ts.getTokenAtPosition(file,d.start)
+  while(node.parent&&!ts.isCallExpression(node.parent))node=node.parent
+  const setter=node.parent
+  if(!setter||!ts.isCallExpression(setter)||setter.arguments[0]!==node)continue
+  let call=node
+  if(ts.isIdentifier(call)){
+   const decl=checker.getSymbolAtLocation(call)?.valueDeclaration
+   if(!decl||!ts.isVariableDeclaration(decl)||!decl.initializer)continue
+   call=decl.initializer
+  }
+  if(!ts.isCallExpression(call)||!ts.isIdentifier(call.expression))continue
+  const fn=checker.getSymbolAtLocation(call.expression)?.valueDeclaration
+  if(!fn||!ts.isFunctionDeclaration(fn)||!fn.body||fn.type||!/^validate/i.test(fn.name?.text||''))continue
+  const returns=[]
+  function visit(n){
+   if(ts.isFunctionLike(n))return
+   if(ts.isReturnStatement(n))returns.push(n.expression)
+   else ts.forEachChild(n,visit)
+  }
+  visit(fn.body)
+  if(!returns.every(x=>x&&(ts.isStringLiteral(x)||x.kind===ts.SyntaxKind.TrueKeyword)))continue
+  const last=fn.body.statements.at(-1)
+  if(!last||!ts.isReturnStatement(last)||!last.expression||!ts.isStringLiteral(last.expression)||last.expression.text!==''||!returns.some(x=>ts.isStringLiteral(x)&&x.text))continue
+  for(const x of returns)if(x.kind===ts.SyntaxKind.TrueKeyword)edits.set(x.getStart(file),x.end)
+ }
+ if(!edits.size)return
+ for(const [start,end] of [...edits].sort((a,b)=>b[0]-a[0]))source=source.slice(0,start)+"''"+source.slice(end)
+ return source
+}
+// Only TypeScript type positions are eligible. Never rewrite runtime bindings.
+const reactTypes=new Set(['ReactNode','ReactElement','CSSProperties','PropsWithChildren','ComponentProps','FC','Dispatch','SetStateAction','RefObject','MutableRefObject'])
+function repairTypes(sources,diagnostics){
+ const fixes={}
+ for(const [name,source] of Object.entries(sources)){
+ const edits=new Map()
+ for(const d of diagnostics){
+ if(d.file?.fileName!==name||![2304,2305,2459,2724].includes(d.code))continue
+ const n=ts.getTokenAtPosition(d.file,d.start)
+ if(!ts.isIdentifier(n)||!reactTypes.has(n.text))continue
+ if(d.code===2304&&ts.isTypeReferenceNode(n.parent)&&n.parent.typeName===n){
+ edits.set(n.getStart(),[n.end,'React.'+n.text])
+ }else if(ts.isImportSpecifier(n.parent)){
+ const spec=n.parent,bindings=spec.parent,clause=bindings.parent
+ if(!clause.isTypeOnly&&!spec.isTypeOnly||spec.propertyName||clause.name)continue
+ const decl=clause.parent
+ const remaining=bindings.elements.filter(x=>x!==spec).map(x=>x.getText())
+ const keep=remaining.length?'import '+(clause.isTypeOnly?'type ':'')+'{'+remaining.join(', ')+'} from '+decl.moduleSpecifier.getText()+';':''
+ if(!edits.has(decl.getStart()))edits.set(decl.getStart(),[decl.end,keep+'type '+n.text+' = React.'+n.text+';'])
+ }
+ }
+ let next=source
+ for(const [i,[end,replacement]] of [...edits].sort((a,b)=>b[0]-a[0]))next=next.slice(0,i)+replacement+next.slice(end)
+ if(next!==source)fixes[name]=next
+ }
+ return Object.keys(fixes).length?fixes:null
+}
+function compile(files){
+ const source=files[app],css=files['style.css']
+ const {smoke,autoRepair,steps,...sources}=files
+ const names=Object.keys(sources).filter(n=>n!=='style.css')
+ const multi=names.length>1
+ if(!source||!css||names.length>9||names.some(n=>!/^[A-Za-z][A-Za-z0-9_]{0,35}\.tsx?$/.test(n))||new Set(names.map(n=>n.split('.')[0].toLowerCase())).size!==names.length||Object.values(sources).some(v=>typeof v!=='string'||!v.trim())||Object.values(sources).join('').length>45000)throw Error('工程文件缺失或过大')
+ const modules=new Map(names.map(n=>['./'+n.split('.')[0],n]))
+ const graph=new Map()
+ for(const name of names){
+ const text=sources[name]
+ const ast=ts.createSourceFile(name,text,ts.ScriptTarget.Latest,true)
+ // Mask only a literal ARIA role, never a JS expression or handler.
+ let scan=text
+ function inspectRole(n){
+ if(ts.isJsxAttribute(n)&&n.name.getText(ast)==='role'&&n.initializer&&ts.isStringLiteral(n.initializer)&&n.initializer.text==='alert'){
+ const start=n.initializer.getStart(ast)
+ scan=scan.slice(0,start)+' '.repeat(n.initializer.end-start)+scan.slice(n.initializer.end)
+ }
+ ts.forEachChild(n,inspectRole)
+ }
+ if(text.includes('alert'))inspectRole(ast)
+ if(/\b(require|eval|Function|fetch|XMLHttpRequest|WebSocket|Worker|navigator|location|opener|parent|postMessage|innerHTML|dangerouslySetInnerHTML|indexedDB|document\.cookie|window\.open|alert|prompt|confirm)\b|<\s*(iframe|script|object|embed|link|meta|base|a)\b|\/\/\/\s*<|@ts-|\bwhile\s*\(|https?:\/\//.test(scan.replaceAll('http://www.w3.org/2000/svg',''))||/@import|url\s*\(|https?:/i.test(css))throw Error(name+' 仅允许自包含 React 代码，去掉外部资源、导航、弹窗或危险调用')
+ if(autoRepair){
+ const imports=ast.statements.filter(n=>ts.isImportDeclaration(n)&&n.moduleSpecifier.text==='react'&&n.importClause?.isTypeOnly&&!n.importClause.name&&ts.isNamedImports(n.importClause.namedBindings)&&n.importClause.namedBindings.elements.every(e=>!e.propertyName&&reactTypes.has(e.name.text)))
+ if(imports.length){
+ let next=text
+ for(const decl of imports.reverse()){
+ const aliases=decl.importClause.namedBindings.elements.map(e=>'type '+e.name.text+' = React.'+e.name.text+';').join('\n')
+ next=next.slice(0,decl.getStart())+aliases+next.slice(decl.end)
+ }
+ return {typeFixes:{[name]:next}}
+ }
+ }
+ const deps=[]
+ function inspect(node){
+ if(ts.isImportDeclaration(node)){
+ if(node.moduleSpecifier.text==='react'&&node.importClause&&!node.attributes)return
+ const target=modules.get(node.moduleSpecifier.text)
+ if(!target||!node.importClause||node.attributes)throw Error(name+' 只允许静态导入工程内模块')
+ deps.push(target)
+ }
+ if(ts.isImportEqualsDeclaration(node)||ts.isImportTypeNode(node)||node.kind===ts.SyntaxKind.ImportKeyword||ts.isExportDeclaration(node)&&node.moduleSpecifier||ts.isModuleDeclaration(node)||node.kind===ts.SyntaxKind.DeclareKeyword)throw Error(name+' 禁止动态加载、外部引用或环境声明')
+ if(multi&&node.kind===ts.SyntaxKind.AnyKeyword)throw Error(name+' 请使用明确类型，禁止 any')
+ ts.forEachChild(node,inspect)
+ }
+ inspect(ast)
+ graph.set(name,deps)
+ }
+ const order=[],stack=new Set()
+ function visit(n){
+ if(stack.has(n))throw Error(n+' 存在循环引用')
+ if(order.includes(n))return
+ stack.add(n);graph.get(n).forEach(visit);stack.delete(n);order.push(n)
+ }
+ visit(app)
+ if(order.length!==names.length)throw Error(names.find(n=>!order.includes(n))+' 未从 App.tsx 引用')
+ const opts={target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,types:['react'],skipLibCheck:true,noEmitOnError:true,strict:multi,allowUmdGlobalAccess:true,esModuleInterop:true}
+ const host=ts.createCompilerHost(opts),read=host.readFile
+ host.readFile=name=>names.includes(name)?sources[name]:read(name)
+ host.resolveModuleNames=list=>list.map(spec=>{
+ if(spec==='react')return ts.resolveModuleName('react',process.cwd()+'/App.tsx',opts,host).resolvedModule
+ const file=modules.get(spec)
+ return file?{resolvedFileName:file,extension:file.endsWith('tsx')?ts.Extension.Tsx:ts.Extension.Ts}:undefined
+ })
+ const program=ts.createProgram(names,opts,host)
+ const output=new Map()
+ const result=program.emit(undefined,(filename,code)=>{if(filename.endsWith('.js'))output.set('./'+filename.slice(0,-3),code)})
+ if(!output.size||result.emitSkipped){
+  const diagnostics=ts.getPreEmitDiagnostics(program)
+  const typeFixes=autoRepair&&repairTypes(sources,diagnostics)
+  if(typeFixes)return {typeFixes}
+  const fixed=files.autoRepair&&validatorRepair(program,diagnostics,source)
+  if(fixed){
+   const next=compile({...files,[app]:fixed,autoRepair:false})
+   return {...next,corrected:fixed}
+  }
+  throw Error(diagnostics.slice(0,5).map(d=>{
+   const pos=d.file?.getLineAndCharacterOfPosition(d.start)
+   return 'TS'+d.code+(pos?' '+d.file.fileName+':'+ (pos.line+1)+':'+(pos.character+1):'')+' '+ts.flattenDiagnosticMessageText(d.messageText,' ')
+  }).join('; ').slice(0,600)||'无法生成 JS')
+ }
+ const parts=['const localModules=Object.create(null);localModules.react=React;const loadLocal=id=>localModules[id];']
+ for(const name of order){
+ const key='./'+name.split('.')[0],code=output.get(key)
+ if(!code)throw Error(name+' 编译结果缺失')
+ const entry=name===app
+ const prefix=entry?'const App=':'localModules['+JSON.stringify(key)+']='
+ parts.push(prefix+'((exports,require)=>{\n'+code+'\nreturn '+(entry?'App':'exports')+';})({},loadLocal);')
+ }
+ return {js:parts.join('\n'),css}
+}
+async function verify(files){
+ const compiled=compile(files)
+ if(compiled.typeFixes)return compiled
+ const linux=process.platform==='linux'
+ const binary=linux?(await import('@sparticuz/chromium')).default:null
+ const browser=await chromium.launch({executablePath:linux?await binary.executablePath():process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',args:linux?['--disable-gpu','--disable-dev-shm-usage','--no-zygote','--disable-software-rasterizer']:[],timeout:9000})
+ try{
+ const page=await browser.newPage({viewport:{width:390,height:844},offline:true})
+ const errors=[]
+ page.on('pageerror',err=>errors.push(err.message.slice(0,160)))
+ await page.route('**/*',route=>route.abort())
+ await page.setContent('<iframe sandbox="allow-scripts" style="width:390px;height:844px"></iframe>')
+ await page.evaluate(({html,compiled})=>new Promise(resolve=>{
+ const f=document.querySelector('iframe')
+ f.onload=()=>{const c=new MessageChannel();f.contentWindow.postMessage(compiled,'*',[c.port2]);resolve()}
+ f.srcdoc=html
+ }),{html:shell(),compiled})
+ const frame=page.frames()[1]
+ await frame.locator('#root > *').first().waitFor({timeout:3000}).catch(()=>{throw Error(errors[0]||'App 未渲染')})
+ if(files.steps?.length){
+ for(const [action,text] of files.steps.slice(0,12)){
+ const el=frame.getByText(text,{exact:action!=='prefix'}).first()
+ if(action==='see')await el.waitFor({timeout:1900})
+ else await el.click({timeout:1900})
+ }
+ }else if(files.smoke){
+ const [click,expected]=files.smoke
+ const heading=files.smoke[2]==='heading'?frame.getByRole('heading',{name:expected,level:1,exact:true}):null
+ if(heading&&await heading.first().isVisible())throw Error('目标标题在导航前已存在')
+ const trigger=heading?frame.getByRole('button',{name:click,exact:true}):frame.getByText(click).first()
+ if(!await trigger.isVisible()&&/^(去结算|确认订单|立即结算)$/.test(click)){
+  // A checkout action needs a populated cart. Only interact with the isolated demo.
+  const product=frame.locator('button.productCard,button.product-card,[data-product-id],button:has-text("选规格"),button:has-text("选购")').first()
+  if(await product.isVisible())await product.click({timeout:1600})
+  const add=frame.getByRole('button',{name:/加入购物|加购|^加入\s*[·¥]|放入购物/}).first()
+  await add.click({timeout:1700}).catch(()=>{throw Error('未能完成商品加购')})
+  if(!await trigger.isVisible()){
+   const cart=frame.getByRole('button',{name:/购物袋|购物车/}).first()
+   await cart.click({timeout:1500}).catch(()=>{throw Error('未能打开购物车')})
+  }
+ }
+ await trigger.click({timeout:2000}).catch(()=>{throw Error('未能操作 '+click)})
+ const outcome=heading??(/^(订单确认|确认订单)$/.test(expected)?frame.getByText(/^(确认订单|订单确认)$/):frame.getByText(expected))
+ await outcome.first().waitFor({timeout:2400}).catch(()=>{throw Error('操作后未出现 '+expected)})
+ }else{
+ const b=frame.getByRole('button').first()
+ if(await b.count()&&await b.isEnabled())await b.click({timeout:1800})
+ }
+ await page.waitForTimeout(200)
+ if(errors.length)throw Error(errors[0])
+ if(!await frame.locator('#root').innerText({timeout:1200})&&!await frame.locator('canvas,svg').count())throw Error('页面为空')
+ return compiled
+ }finally{await browser.close()}
+}
+if(socket){
+ rmSync(socket,{force:true})
+ let busy=false
+ http.createServer(async(req,res)=>{
+ if(busy){res.writeHead(429);return res.end('{}')}
+ busy=true
+ const timer=setTimeout(()=>process.exit(1),24000)
+ try{
+ let raw='';req.setEncoding('utf8')
+ for await(const c of req){raw+=c;if(raw.length>90000)throw Error('请求过大')}
+ res.end(JSON.stringify(await verify(JSON.parse(raw))))
+ }catch(err){res.end(JSON.stringify({error:err.message.slice(0,600)}))}
+ finally{clearTimeout(timer);busy=false}
+ }).listen(socket)
+}else{
+ const input=await import('node:fs')
+ try{console.log(JSON.stringify(await verify(JSON.parse(input.readFileSync(0,'utf8')))))}catch(e){console.log(JSON.stringify({error:e.message}))}
+}
+
+

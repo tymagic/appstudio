@@ -1,0 +1,12 @@
+FROM node:22-bookworm-slim AS deps
+WORKDIR /opt/compiler
+COPY package*.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmmirror.com
+FROM deps AS verify
+RUN sed -i 's|deb.debian.org|mirrors.cloud.tencent.com|g' /etc/apt/sources.list.d/debian.sources && apt-get update && apt-get install -y --no-install-recommends libnss3 libatk-bridge2.0-0 libdrm2 libxkbcommon0 libgbm1 libasound2 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libpango-1.0-0 libcairo2 libcups2 fonts-wqy-microhei && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /socket && chown node:node /socket
+
+COPY verify.mjs frame-html.mjs ./
+COPY dist/frame.js ./dist/
+USER node
+CMD ["node","--max-old-space-size=290","verify.mjs"]

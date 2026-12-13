@@ -1,0 +1,78 @@
+import {pathToFileURL} from 'node:url'
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {setTimeout as wait} from 'node:timers/promises'
+import {DatabaseSync} from 'node:sqlite'
+const dir=mkdtempSync(join(tmpdir(),'studio-test-')),db=join(dir,'test.db'),origin='http://127.0.0.1:3638'
+const mock=join(dir,'mock.mjs')
+writeFileSync(mock,`
+import fs from 'node:fs'
+import {syncBuiltinESMExports} from 'node:module'
+const read=fs.readFileSync
+fs.readFileSync=(p,...args)=>p==='/run/secrets/hy'?'fake':read(p,...args)
+syncBuiltinESMExports()
+global.fetch=async(url,opts)=>{
+ const b=JSON.parse(opts.body)
+ if(b.max_tokens!==14500||b.model!=='ep-test'||b.thinking.type!=='disabled')throw Error()
+ await new Promise(r=>setTimeout(r,130))
+ const nl=String.fromCharCode(10)
+ const content=['演示','交互验收','@@App.tsx','function App(){return <button>演示</button>}','@@style.css','body{color:red}'].join(nl)
+ return new Response('data: '+JSON.stringify({usage:{prompt_tokens:202,completion_tokens:50},choices:[{delta:{content}}]})+nl+nl+'data: [DONE]'+nl+nl)
+}
+`)
+let child
+async function done(post,ref){
+ for(let i=0;i<120;i++){const s=await post('get',ref);if(!s.active){assert.equal(s.runs[0].status,'验证通过');return};await wait(250)}
+ throw Error('timeout')
+}
+async function start(){
+ child=spawn(process.execPath,['--import',pathToFileURL(mock).href,'server.mjs'],{env:{...process.env,BIND:'127.0.0.1',DB:db,PORT:'3638',PUBLIC_PORT:'4638',PUBLIC_IP:'127.0.0.1',MODEL_ENABLED:'yes',OPENAI_MODEL:'ep-test',OPENAI_BASE_URL:'https://tokenhub.tencentmaas.com/v1',INPUT_PRICE:'0.5',OUTPUT_PRICE:'2'}})
+ child.stderr.pipe(process.stderr)
+ await once(child.stdout,'data')
+}
+async function stop(){child.kill();await once(child,'exit')}
+async function session(){
+ const cookie=(await fetch(origin+'/api/session')).headers.get('set-cookie').split(';')[0]
+ return async(op,b,status=200)=>{
+ const r=await fetch(origin+'/api/'+op,{method:'POST',headers:{origin,cookie,'content-type':'application/json','X-Forwarded-For':'192.0.2.'+Math.floor(Math.random()*200)},body:JSON.stringify(b)})
+ const data=await r.json();assert.equal(r.status,status,JSON.stringify(data).slice(0,120));return data
+ }
+}
+try{
+ await start()
+ const a=await session(),b=await session(),prompt='做一个网站'
+ const q=await a('quote',{prompt}),r=await b('quote',{prompt})
+ assert(q.max>0)
+ const ref=await a('create',q,202)
+ await b('create',r,429)
+ assert.deepEqual(await a('create',q),ref)
+ await done(a,ref)
+ assert.equal((await a('get',ref)).runs[0].price,201)
+ await done(b,await b('create',r,202))
+ await stop();await start()
+ const c=await session()
+ await c('create',await c('quote',{prompt}),429)
+ await c('quote',{prompt,local:true},400)
+ assert.equal((await a('quota',{})).quota,null)
+ await stop()
+ const sql=new DatabaseSync(db)
+ sql.exec('UPDATE attempts SET ts=0; UPDATE model_calls SET ts=0,tokens=200000; UPDATE runs SET settled=0,price=350000 WHERE id IN (SELECT id FROM model_calls)')
+ const seed=sql.prepare('SELECT owner,network,day FROM attempts ORDER BY rowid LIMIT 1').get()
+ for(let i=0;i<6;i++)sql.prepare('INSERT INTO attempts VALUES(?,?,?,0)').run(seed.owner,seed.network,seed.day)
+ sql.close()
+ await start()
+ const d=a
+ const fresh=await d('quote',{prompt}); assert.equal(fresh.rounds,4);await done(d,await d('create',fresh,202))
+ const limits=new DatabaseSync(db)
+ for(let i=9;i<40;i++)limits.prepare('INSERT INTO attempts VALUES(?,?,?,0)').run(seed.owner,seed.network,seed.day)
+ limits.close()
+ const blocked=await d('create',await d('quote',{prompt}),429)
+ assert.match(blocked.error,/全站今日/)
+ console.log('PASS ninth IP call, seventh session call, global daily limit')
+ console.log('PASS Hy4 concurrency, idempotency, token cost, persisted IP burst, reject legacy mode and no lockout from pending costs or historical tokens')
+}finally{if(child?.exitCode===null&&!child.killed)await stop();rmSync(dir,{recursive:true,force:true})}
+

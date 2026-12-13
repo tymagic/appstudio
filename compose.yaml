@@ -1,0 +1,45 @@
+services:
+  verifier:
+    build:
+      context: .
+      dockerfile: Dockerfile.verify
+    environment:
+      CHECK_SOCKET: /socket/check.sock
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 800m
+    cpus: 1
+    pids_limit: 100
+    restart: unless-stopped
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=340m
+    volumes:
+      - checks:/socket
+  studio:
+    depends_on: [verifier]
+    environment:
+      CHECK_SOCKET: /socket/check.sock
+      TLS_PROXY: "1"
+      STUDIO_HOSTS: "luka77.cn,www.luka77.cn"
+    build: .
+    env_file: .env
+    cpus: 1.0
+    mem_limit: 768m
+    pids_limit: 80
+    logging:
+      driver: json-file
+      options:
+        max-size: "8m"
+        max-file: "3"
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+      - "4000:4000"
+    volumes:
+      - studio_data:/data
+      - checks:/socket:ro
+volumes:
+  studio_data:
+  checks:

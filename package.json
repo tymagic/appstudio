@@ -1,0 +1,31 @@
+{
+  "name": "app-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test.mjs",
+    "test:browser": "node browser.cjs",
+    "build": "node build.mjs",
+    "test:source": "node test-source.mjs",
+    "test:hy": "node test-hy.mjs",
+    "test:queue": "node test-queue.mjs"
+  },
+  "engines": {
+    "node": ">=22.22"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  },
+  "dependencies": {
+    "@sparticuz/chromium": "143.0.4",
+    "@types/react": "18.3.32",
+    "@types/react-dom": "18.3.7",
+    "monaco-editor": "0.52.2",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}
