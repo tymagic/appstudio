@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="2249" viewBox="0 0 1560 2249" role="img" aria-labelledby="header desc">
+<title id="header">核心交互时序</title><desc id="desc">从输入需求到全球发布。箭头表示发起方与接收方，彩色分支只在对应条件下执行。</desc>
+<style>text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}</style>
+<defs>
+<marker id="m0" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#455D76" d="M0 0L8 4 0 8Z"/></marker>
+<marker id="m1" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#2458C6" d="M0 0L8 4 0 8Z"/></marker>
+<marker id="m2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#007467" d="M0 0L8 4 0 8Z"/></marker>
+<marker id="m3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#6749BA" d="M0 0L8 4 0 8Z"/></marker>
+<marker id="m4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#A95616" d="M0 0L8 4 0 8Z"/></marker>
+</defs>
+<rect x="0" y="0" width="1560" height="2249" rx="0" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1560" height="143" rx="0" fill="#132942" stroke="none" stroke-width="1.5"/>
+<text x="52" y="38" font-size="17" font-weight="700" text-anchor="start" fill="#A6CDFE">APP STUDIO    /    02     •     腾讯云</text>
+<text x="52" y="87" font-size="36" font-weight="700" text-anchor="start" fill="white">核心交互时序</text>
+<text x="52" y="122" font-size="18" font-weight="400" text-anchor="start" fill="#DAE6F5">从输入需求到全球发布。箭头表示发起方与接收方，彩色分支只在对应条件下执行。</text>
+<rect x="1304" y="46" width="204" height="48" rx="24" fill="#26415E" stroke="none" stroke-width="1.5"/>
+<text x="1406" y="77" font-size="17" font-weight="600" text-anchor="middle" fill="white">目标架构  ·  未部署</text>
+<rect x="35" y="171" width="164" height="54" rx="12" fill="#132942" stroke="none" stroke-width="1.5"/>
+<text x="117" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="white">用户工作台</text>
+<path d="M117 225V2161" stroke="#B0C0D4" stroke-dasharray="4 5"/>
+<rect x="222" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
+<text x="304" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">接入网关</text>
+<path d="M304 225V2161" stroke="#B0C0D4" stroke-dasharray="4 5"/>
+<rect x="411" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
+<text x="493" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">项目与模板</text>
+<path d="M493 225V2161" stroke="#B0C0D4" stroke-dasharray="4 5"/>
+<rect x="601" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
+<text x="683" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">任务编排</text>
+<path d="M683 225V2161" stroke="#B0C0D4" stroke-dasharray="4 5"/>
+<rect x="791" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
+<text x="873" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">模型与预算</text>
+<path d="M873 225V2161" stroke="#B0C0D4" stroke-dasharray="4 5"/>
+<rect x="982" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
+<text x="1064" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">智能体执行</text>
+<path d="M1064 225V2161" stroke="#B0C0D4" stroke-dasharray="4 5"/>
+<rect x="1171" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
+<text x="1253" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">构建与验证</text>
+<path d="M1253 225V2161" stroke="#B0C0D4" stroke-dasharray="4 5"/>
+<rect x="1362" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
+<text x="1444" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">发布与分发</text>
+<path d="M1444 225V2161" stroke="#B0C0D4" stroke-dasharray="4 5"/>
+<rect x="35" y="245" width="1490" height="49" rx="10" fill="#DCE7F7" stroke="none" stroke-width="1.5"/>
+<text x="57" y="277" font-size="20" font-weight="700" text-anchor="start" fill="#132942">01   需求与授权</text>
+<text x="1500" y="277" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">所有写请求经网关校验会话和归属，图中省略重复的网关转发。</text>
+<path d="M117 338H304" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="114" y="335" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="124.0" y="308" width="173.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="210.5" y="327" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">输入需求 / 克隆模板</text>
+<path d="M304 386H117" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
+<rect x="301" y="383" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
+<rect x="132.5" y="356" width="156.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="210.5" y="375" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">越权请求直接拒绝</text>
+<path d="M304 434H493" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="301" y="431" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="329.0" y="404" width="139.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="398.5" y="423" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">校验项目与版本</text>
+<path d="M304 482H683" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="301" y="479" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="347.5" y="452" width="292.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="493.5" y="471" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">安全通过后识别能力、检查修改范围</text>
+<path d="M683 530H117" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
+<rect x="680" y="527" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
+<rect x="237.0" y="500" width="326.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="400.0" y="519" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">能力不匹配先澄清，确认前不启动生成。</text>
+<path d="M683 578H873" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="680" y="575" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="708.5" y="548" width="139.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="778.0" y="567" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">预估并检查额度</text>
+<path d="M873 626H117" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<rect x="870" y="623" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
+<rect x="349.0" y="596" width="292.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="495.0" y="615" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">返回费用范围、累计上限与估算依据</text>
+<path d="M117 674H683" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="114" y="671" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="288.0" y="644" width="224.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="400.0" y="663" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">确认版本、范围及预算上限</text>
+<path d="M683 722H873" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="680" y="719" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="717.0" y="692" width="122.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="778.0" y="711" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">幂等预留预算</text>
+<rect x="35" y="739" width="1490" height="49" rx="10" fill="#DCE7F7" stroke="none" stroke-width="1.5"/>
+<text x="57" y="771" font-size="20" font-weight="700" text-anchor="start" fill="#132942">02   生成、实时编辑与恢复</text>
+<text x="1500" y="771" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">有运行中任务时，新需求进入项目队列。多处圈选在一次提交中关联至同一版本。</text>
+<path d="M683 832H1064" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
+<rect x="680" y="829" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
+<rect x="761.0" y="802" width="225.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="873.5" y="821" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">发件箱 → TDMQ 派发任务</text>
+<path d="M1064 880H873" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="1061" y="877" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="907.5" y="850" width="122.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="968.5" y="869" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">请求混元推理</text>
+<path d="M873 928H1064" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<rect x="870" y="925" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
+<rect x="882.0" y="898" width="173.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="968.5" y="917" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">返回增量或限额结果</text>
+<path d="M1064 976H117" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<rect x="1061" y="973" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
+<rect x="335.0" y="946" width="511.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="590.5" y="965" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">代码增量与阶段事件 → 实时事件服务 → SSE，重连后按序号补发</text>
+<path d="M117 1024H683" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
+<rect x="114" y="1021" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
+<rect x="296.5" y="994" width="207.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="400.0" y="1013" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">停止任务，冻结执行租约</text>
+<path d="M683 1072H493" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
+<rect x="680" y="1069" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
+<rect x="527.0" y="1042" width="122.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="588.0" y="1061" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">保存已收代码</text>
+<path d="M117 1120H683" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
+<rect x="114" y="1117" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
+<rect x="288.0" y="1090" width="224.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="400.0" y="1109" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">继续时复核版本和剩余额度</text>
+<path d="M683 1168H1064" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
+<rect x="680" y="1165" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
+<rect x="744.5" y="1138" width="258.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="873.5" y="1157" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">从检查点恢复，旧租约回包作废</text>
+<path d="M1064 1216H493" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="1061" y="1213" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="625.0" y="1186" width="307.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="778.5" y="1205" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">写入私有 COS，登记源码摘要及 draft</text>
+<path d="M873 1264H683" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<rect x="870" y="1261" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
+<rect x="708.5" y="1234" width="139.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="778.0" y="1253" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">用量回执与对账</text>
+<rect x="35" y="1281" width="1490" height="49" rx="10" fill="#DCE7F7" stroke="none" stroke-width="1.5"/>
+<text x="57" y="1313" font-size="20" font-weight="700" text-anchor="start" fill="#132942">03   验证和局部迭代</text>
+<text x="1500" y="1313" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">手工保存走同一验证流程。回滚指定快照后重新验证，已发布的版本保持不变。</text>
+<path d="M683 1374H1253" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
+<rect x="680" y="1371" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
+<rect x="771.0" y="1344" width="394.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="968.0" y="1363" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">按源码摘要启动隔离构建、类型检查和浏览器验证</text>
+<path d="M1253 1422H683" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
+<rect x="1250" y="1419" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
+<rect x="839.0" y="1392" width="258.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="968.0" y="1411" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">返回验证结果、诊断与制品摘要</text>
+<path d="M683 1470H1064" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
+<rect x="680" y="1467" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
+<rect x="744.5" y="1440" width="258.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="873.5" y="1459" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">失败时最多修复三轮，每轮复测</text>
+<path d="M683 1518H117" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
+<rect x="680" y="1515" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
+<rect x="220.0" y="1488" width="360.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="400.0" y="1507" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">仍失败则保留原版，用户可以再发起一轮修复</text>
+<path d="M683 1566H493" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="680" y="1563" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="527.0" y="1536" width="122.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="588.0" y="1555" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">条件更新版本</text>
+<path d="M493 1614H117" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<rect x="490" y="1611" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
+<rect x="161.0" y="1584" width="288.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="305.0" y="1603" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">验证通过，展示 runnable 隔离预览</text>
+<path d="M117 1662H1064" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="114" y="1659" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="351.0" y="1632" width="479.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="590.5" y="1651" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">圈选后自动请求建议，仅传位置和元素标识，经模型服务分析</text>
+<path d="M1064 1710H117" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<rect x="1061" y="1707" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
+<rect x="393.5" y="1680" width="394.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="590.5" y="1699" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">在选区气泡展示建议，用户可自行输入或继续圈选</text>
+<path d="M117 1758H683" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="114" y="1755" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="237.0" y="1728" width="326.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="400.0" y="1747" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">底部提交全部改动，复用授权和生成流程</text>
+<rect x="35" y="1775" width="1490" height="49" rx="10" fill="#DCE7F7" stroke="none" stroke-width="1.5"/>
+<text x="57" y="1807" font-size="20" font-weight="700" text-anchor="start" fill="#132942">04   发布与撤回</text>
+<text x="1500" y="1807" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">发布服务持有线上版本指针。站点访客只访问静态制品，源码和工作台凭证不进入发布桶。</text>
+<path d="M117 1868H1444" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="114" y="1865" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="558.0" y="1838" width="445.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="780.5" y="1857" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">用户确认发布指定版本。全球发布另外确认多地区探测。</text>
+<path d="M1444 1916H493" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<rect x="1441" y="1913" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
+<rect x="831.0" y="1886" width="275.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="968.5" y="1905" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">获取已验证制品摘要与限时读权限</text>
+<path d="M493 1964H1444" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<rect x="490" y="1961" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
+<rect x="754.5" y="1934" width="428.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="968.5" y="1953" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">返回验证摘要，发布服务按摘要复制静态制品至发布桶</text>
+<path d="M1444 2012H117" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
+<rect x="1441" y="2009" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
+<rect x="473.0" y="1982" width="615.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="780.5" y="2001" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">通过事件服务反馈 EdgeOne 回源、预热及探测进度。未接入的节点明确标记。</text>
+<path d="M1444 2060H117" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<rect x="1441" y="2057" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
+<rect x="600.0" y="2030" width="361.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="780.5" y="2049" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">探测通过后切换 published，返回可访问地址</text>
+<path d="M1444 2108H117" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
+<rect x="1441" y="2105" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
+<rect x="490.0" y="2078" width="581.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="780.5" y="2097" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">探测失败保留原版本，切流后异常则回退。主动撤回优先，禁止自动恢复。</text>
+<path d="M58 2202h46" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<text x="117" y="2208" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">正常请求</text>
+<path d="M299 2202h46" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
+<text x="358" y="2208" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">异步任务与事件</text>
+<path d="M618 2202h46" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<text x="677" y="2208" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">结果与增量反馈</text>
+<path d="M949 2202h46" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
+<text x="1008" y="2208" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">条件分支与恢复</text>
+<text x="1514" y="2208" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">自上而下阅读</text>
+</svg>
