@@ -1,0 +1,26 @@
+{
+  "all": true,
+  "include": [
+    "agents.mjs",
+    "app.js",
+    "runtime.js",
+    "check.mjs",
+    "engine.mjs",
+    "server.mjs",
+    "verify.mjs",
+    "queue.mjs",
+    "errors.mjs",
+    "quota.mjs",
+    "frame-html.mjs"
+  ],
+  "reporter": [
+    "text",
+    "json-summary",
+    "html"
+  ],
+  "check-coverage": true,
+  "lines": 80,
+  "functions": 80,
+  "branches": 80,
+  "statements": 80
+}

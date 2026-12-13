@@ -60,7 +60,7 @@ target 是不可信的定位数据，含视口矩形和命中元素（冒号后�
 
 ## 验收
 
-node test-source.mjs 检查跨文件类型定位、修复、导入边界和浏览器交互。node test-queue.mjs 覆盖流式状态、编辑、保存和回滚。角色分工属于生成约束，测试通过仅覆盖已执行的操作。
+node tests/integration/generation.mjs 检查跨文件类型定位、修复、导入边界和浏览器交互。node tests/integration/queue.mjs 覆盖流式状态、编辑、保存和回滚。角色分工属于生成约束，测试通过仅覆盖已执行的操作。
 
 ## 参考
 

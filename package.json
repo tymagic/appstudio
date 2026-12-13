@@ -5,12 +5,18 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test.mjs",
-    "test:browser": "node browser.cjs",
+    "test": "npm run test:unit && node tests/integration/studio.mjs",
+    "test:browser": "node tests/e2e/workbench.cjs",
     "build": "node build.mjs",
-    "test:source": "node test-source.mjs",
-    "test:hy": "node test-hy.mjs",
-    "test:queue": "node test-queue.mjs"
+    "test:source": "node tests/integration/generation.mjs",
+    "test:hy": "node tests/integration/hunyuan.mjs",
+    "test:queue": "node tests/integration/queue.mjs",
+    "test:unit": "node --test tests/unit/*.test.mjs && node tests/unit/errors.mjs",
+    "test:coffee": "node tests/e2e/coffee.cjs",
+    "lint": "node quality/node_modules/eslint/bin/eslint.js --config quality/eslint.config.mjs . --max-warnings 0",
+    "format:check": "node quality/node_modules/prettier/bin/prettier.cjs --check \"**/*.{js,cjs,mjs,css,html}\"",
+    "coverage": "node quality/node_modules/c8/bin/c8.js node quality/suite.mjs",
+    "check": "npm run lint && npm run format:check && npm run coverage"
   },
   "engines": {
     "node": ">=22.22"

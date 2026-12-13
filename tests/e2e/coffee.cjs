@@ -1,0 +1,90 @@
+// 仅对显式指定的咖啡应用地址验收，使用虚构资料，不在默认测试中访问外部站点。
+const { chromium } = require('playwright-core'),
+  assert = require('node:assert/strict')
+const target = new URL(process.argv[2])
+assert.ok(['https:', 'http:'].includes(target.protocol), '请指定 HTTP 或 HTTPS 测试地址')
+require('node:fs').mkdirSync('test-results/coffee', { recursive: true })
+;(async () => {
+  const b = await chromium.launch({
+    executablePath: process.env.EDGE_PATH || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  })
+  const p = await b.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true })
+  p.setDefaultTimeout(4500)
+  const errors = []
+  p.on('pageerror', (e) => errors.push(e.message))
+  const f = p.frameLocator('iframe'),
+    t = (s) => f.getByText(s, { exact: true }).first(),
+    click = (s) => t(s).click(),
+    v = (s) => t(s).waitFor(),
+    shot = (label) => p.screenshot({ path: 'test-results/coffee/' + label + '.png' })
+  try {
+    await p.goto(target.href)
+    await v('燕麦拿铁')
+    assert.equal(await p.locator('iframe').getAttribute('sandbox'), 'allow-scripts')
+    await shot('menu')
+    await click('美式')
+    assert.equal(await t('燕麦拿铁').count(), 0)
+    await click('拿铁')
+    await click('燕麦拿铁')
+    await click('大杯 +4')
+    await click('无糖')
+    await click('燕麦奶 +3')
+    await shot('spec')
+    await click('加入购物袋 · ¥35')
+    await v('¥0')
+    await click('+')
+    await v('¥70')
+    await click('−')
+    await v('¥35')
+    await p.reload()
+    await click('查看购物袋 · 1')
+    await v('¥35')
+    await click('去结算')
+    await click('模拟提交订单')
+    await v('请填写联系人')
+    await v('请填写配送地址')
+    await f.locator('input').first().pressSequentially('Test', { delay: 60 })
+    assert.equal(await f.locator('input').first().inputValue(), 'Test')
+    await click('填入示例资料')
+    await shot('checkout')
+    await click('模拟提交订单')
+    await v('订单已提交')
+    await v('¥35')
+    await click('查看订单详情')
+    await click('更新为制作中')
+    await click('更新为配送中')
+    await click('更新为已完成')
+    await shot('done')
+    await p.reload()
+    await click('我的订单')
+    await v('已完成')
+    await click('再次购买')
+    await click('−')
+    await v('购物袋还是空的')
+    await click('去点单')
+    await click('经典美式')
+    await click('加入购物袋 · ¥22')
+    await v('¥27')
+    await click('去结算')
+    await f.getByText('到店自取').first().click()
+    await v('¥22')
+    await click('填入示例资料')
+    await click('模拟提交订单')
+    await click('查看订单详情')
+    await click('更新为制作中')
+    await click('更新为待自取')
+    await p.reload()
+    await click('我的订单')
+    assert.equal(await f.locator('.orderCard').count(), 2)
+    assert.deepEqual(errors, [])
+    console.log(
+      'PASS 360px category, specs, cart +/- and reload, free shipping, validation, typing, simulated delivery, history, repeat, pickup, two persisted orders',
+    )
+  } catch (e) {
+    console.log(errors)
+    await shot('fail')
+    throw e
+  } finally {
+    await b.close()
+  }
+})()

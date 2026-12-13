@@ -21,3 +21,7 @@ production/api/studio
 *.log
 docs/images/selection.png
 *.zip
+
+coverage/
+.nyc_output/
+test-results/

@@ -2,11 +2,17 @@
 
 输入一句需求，生成可交互的 React 网页。你可以观察代码实时写入，圈选页面局部提出改动，再把验证通过的版本发布为独立链接。
 
-[快速启动](#快速启动) · [圈选修改](#圈选修改) · [角色提示词](ROLE-PROMPTS.md) · [部署与排查](OPERATIONS.md) · [正式版](production/README.md) · [错误码](#错误码与排查)
+**在线测试地址**　[https://luka77.cn/appstudio/](https://luka77.cn/appstudio/)
+
+演示服务器计划于北京时间 **2026 年 12 月 16 日 23:39** 自动销毁。请提前备份项目，届时演示入口和该服务器上的作品链接将失效。
+
+[快速启动](#快速启动) · [代码目录](#代码目录) · [核心模块](#核心模块) · [工程验证](#工程验证) · [圈选修改](#圈选修改) · [角色提示词](ROLE-PROMPTS.md) · [部署与排查](OPERATIONS.md) · [正式版](production/README.md) · [错误码](#错误码与排查)
 
 ![工作台首页](docs/images/home.png)
 
 ## 快速启动
+
+可以直接[打开在线工作台](https://luka77.cn/appstudio/)，在模板广场选择「直接使用」体验预览和编辑。
 
 安装 Node.js 22.22+ 和 npm，在仓库根目录运行
 
@@ -24,6 +30,54 @@ npm start
 | [正式版主链路](production/) | 创建、查询、迭代、预览和发布，需自备云资源 | React、Go Web 函数、Python 事件函数、私有生成服务、MySQL、COS、EdgeOne |
 
 正式版尚未在云上联调。本文的界面和交互说明均对应演示版。截图来自本地 Playwright 验收，模型响应和跨地区探测使用测试数据。
+
+## 代码目录
+
+演示版从 [server.mjs](server.mjs) 启动，浏览器从 [index.html](index.html) 加载 [app.js](app.js)。下面按用途列出主要文件。正式版的[微服务部署图](production/service-architecture.svg)和[交互时序图](production/service-interaction.svg)描述目标架构。
+
+```text
+App-Studio/
+├── index.html · app.js · style.css       工作台界面和交互
+├── editor.js · runtime.js                代码编辑器与作品渲染
+├── server.mjs · queue.mjs                HTTP 接口、SQLite、任务调度
+├── engine.mjs · quota.mjs · errors.mjs   混元生成、额度与错误映射
+├── check.mjs · verify.mjs                验证请求与隔离执行
+├── frame-html.mjs · frame.js             沙箱页面及消息通道
+├── h5.mjs · pc.mjs · build-h5.mjs        模板定义、验收与封面生成
+├── agents.mjs · fixtures.mjs             历史结构兼容与本机测试样本
+├── build.mjs · dist/                     构建脚本及预打包产物
+├── assets/ · docs/images/                作品素材、模板封面和文档截图
+├── Dockerfile · Dockerfile.verify        工作台与验证容器镜像
+├── compose.yaml · compose.hy.yaml        服务编排与混元配置
+├── infra/                                腾讯云 Terraform、询价、发布和 Nginx 配置
+├── quality/                              代码检查、测试编排和覆盖率采集
+├── tests/
+│   ├── unit/                             模块契约、模板快照和错误码测试
+│   ├── integration/                      服务、模型、生成、队列与持久化测试
+│   └── e2e/                              浏览器工作台和咖啡应用验收
+└── production/                           正式版现有主链路与目标架构图
+    ├── web/                              React 工作台
+    ├── api/                              Go 业务接口与数据库结构
+    ├── agent/                            Python 任务调度
+    └── runtime.mjs                       私有生成服务入口
+```
+
+## 核心模块
+
+以「生成一个咖啡外卖 H5」为例，工作台把需求交给服务端检查。用户确认费用后，队列调度生成引擎。引擎按文件推送源码，验证服务实际运行候选应用。验证成功后用户可以预览、继续圈选修改，或发布当前版本。
+
+| 模块与入口 | 主要职责 | 对应测试 |
+| --- | --- | --- |
+| [工作台](app.js) · [编辑器](editor.js) | 展示最近项目、队列、角色进度和文件树。Monaco 展示增量代码，保留各文件编辑状态。多选气泡将多处修改合并提交。 | [工作台端到端](tests/e2e/workbench.cjs) |
+| [API 与项目存储](server.mjs) | 校验匿名会话归属和项目版本。SQLite 保存草稿、运行记录与快照。保存和回滚使用版本检查，更新源码不会自动改写已发布作品。 | [项目生命周期](tests/integration/studio.mjs) |
+| [安全检查与队列](queue.mjs) | `guardInput` 拦截越权请求，`inspect` 识别需要澄清的能力，`scheduler` 管理串行执行、暂停、继续和事件推送。 | [任务与恢复](tests/integration/queue.mjs) |
+| [生成引擎](engine.mjs) | `requestData` 组装角色约束和选区上下文，`streamModel` 解析混元增量与用量，`engineer` 协调生成、验证和最多三轮模型修复。补丁必须唯一定位。 | [生成与修复](tests/integration/generation.mjs) |
+| [验证入口](check.mjs) · [沙箱执行](verify.mjs) | 限制文件路径和大小，执行类型检查、编译与浏览器交互验证。异常时返回诊断。 | [文件与补丁边界](tests/unit/core.test.mjs) |
+| [预览与运行](runtime.js) · [隔离页面](frame.js) | 在独立 iframe 里运行作品。通过专用消息通道传递浏览器状态与选区信息，工作台与作品隔离。 | [预览与发布](tests/e2e/workbench.cjs) |
+| [H5 模板](h5.mjs) · [PC 模板](pc.mjs) | 内置模板提供提示词、源码和验收步骤。[构建脚本](build-h5.mjs) 生成封面与可克隆快照。用户模板由服务端脱敏、校验并按会话保存。 | [模板一致性](tests/unit/catalog.test.mjs) |
+| [用量查询](quota.mjs) · [费用控制](server.mjs) | 云端计量有效时才显示水位。生成前预估费用，收到模型用量后结算，回执缺失时保留待确认记录。 | [混元与预算](tests/integration/hunyuan.mjs) |
+| [发布与全球探测](server.mjs) | 发布独立快照、核对可选 CDN 内容、经用户确认后执行多地探测。下线后停止提供该站点。 | [模拟多地探测](tests/e2e/workbench.cjs) |
+| [错误映射](errors.mjs) | 把异常归类为稳定错误码，输出中英文提示和定位信息，自动校对本文错误码表。 | [错误码与文档](tests/unit/errors.mjs) |
 
 ## 核心架构
 
@@ -154,9 +208,18 @@ sequenceDiagram
 
 ## 工程验证
 
+在仓库根目录运行。质量工具单独安装，不进入部署镜像。演示版核心模块的整体行、语句、函数、分支覆盖率分别要求达到 80%。目录分工、注释要求和测试范围见 [工程规范](CONTRIBUTING.md)。
+
 ```sh
+npm ci --prefix quality
+npm run check
+```
+
+按需运行单项测试
+
+```sh
+npm run test:unit
 npm test
-node test-errors.mjs
 npm run test:hy
 npm run test:source
 npm run test:queue
@@ -171,7 +234,7 @@ node production/runtime.test.mjs
 1. 记录错误码、出现时间和页面上的编号。接口失败返回 code、message、locale、problem 和兼容字段 error。浏览器首选语言为英语时提示用英文，其他语言默认中文。运行记录通过 runs[].failure 返回本地化提示，以同一行的 trace 定位。队列失败通过 queue.failure.problem 定位。详细构建诊断保留原文。
 2. 在部署目录运行 docker compose logs --since 30m studio | grep -F '编号'。核对 code、op、时间和 HTTP 状态。生成失败查 trace，未进入生成的队列问题查 problem。日志不包含完整请求或密钥，容器更换后历史日志可能不可用。
 3. 例如 MODEL_001 先看上游响应和免费额度，RATE_001 先看本机分钟窗口。构建问题展开「查看诊断」，核对 TypeScript 行号与自动修复记录。
-4. 后端 errors.mjs 按顺序匹配已有异常文案，未分类使用 SYS_001。新增错误时在兜底项前添加稳定编码、匹配规则、中英文提示和排查模块。执行 node test-errors.mjs --update 同步下表，再执行 node test-errors.mjs 检查。修改旧异常文本时须同步测试。此表由脚本维护，应保留在文末。
+4. 后端 errors.mjs 按顺序匹配已有异常文案，未分类使用 SYS_001。新增错误时在兜底项前添加稳定编码、匹配规则、中英文提示和排查模块。执行 node tests/unit/errors.mjs --update 同步下表，再执行 node tests/unit/errors.mjs 检查。修改旧异常文本时须同步测试。此表由脚本维护，应保留在文末。
 
 <!-- error-table -->
 
