@@ -86,7 +86,7 @@
 <rect x="814" y="665" width="5" height="24" rx="2" fill="#007467" stroke="none" stroke-width="1.5"/>
 <text x="831" y="685" font-size="22" font-weight="700" text-anchor="start" fill="#132942">构建与验证服务</text>
 <text x="816" y="715" font-size="16" font-weight="600" text-anchor="start" fill="#007467">Agent Runtime  ·  按任务隔离</text>
-<text x="816" y="752" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">禁网沙箱、资源上限、执行超时</text>
+<text x="816" y="752" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">预装编译器与浏览器，运行时禁网</text>
 <text x="816" y="780" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">类型检查、构建、浏览器交互回归</text>
 <rect x="1168" y="650" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="1186" y="665" width="5" height="24" rx="2" fill="#007467" stroke="none" stroke-width="1.5"/>

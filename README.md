@@ -33,44 +33,81 @@ flowchart LR
   API --> Guard[安全与能力检查]
   Guard --> Q[项目队列]
   Q <--> DB[(SQLite 会话与版本)]
-  Q --> Engine[规划与生成]
+  Q --> Engine[角色协作 · 规划、设计、编码与修复]
   Engine <--> HY[混元]
-  Engine -->|Unix socket| Check[无网络容器内编译与浏览器验证]
-  Check -->|验证结果| API
+  Engine -->|本机 Unix 套接字| Check
+  subgraph Sandbox[隔离验证容器 · 禁止访问外部网络]
+    Check[源码与依赖检查] --> TS[TypeScript 类型检查与编译]
+    TS --> Browser[Chromium 交互验证]
+  end
+  Browser -->|验证结果| API
+  Check -.检查失败.-> Engine
+  TS -.编译诊断.-> Engine
+  Browser -.交互失败.-> Engine
   API --> Preview[隔离预览]
   API --> Site[独立源站快照]
   Site -.可选.-> CDN[EdgeOne]
 ```
 
+**验证容器为什么可以断网编译？** 构建镜像时已经装好 TypeScript、React 类型声明和 Chromium，React 运行时代码也已打包。验证时，工作台通过同一台主机上的 Unix 套接字传入源码和验收步骤。容器使用本地依赖编译，再在浏览器里执行点击等操作并核对结果。这个过程无需联网安装依赖，也不允许生成的代码访问外部 API。混元请求和站点发布由容器外的服务处理。
+
+可对照 [镜像构建](Dockerfile.verify)、[网络隔离配置](compose.yaml) 和 [验证逻辑](verify.mjs)。上述隔离配置适用于 Docker 部署，Windows 本地开发使用子进程时不具备同等网络隔离。
+
 ## 核心交互
+
+**规划、执行与验证如何分工？** 产品经理明确要完成的业务流程，设计师定义界面和反馈，测试工程师给出可观察的验收条件，开发工程师生成工程。验证沙箱实际运行测试，失败时由修复工程师根据诊断给出补丁。首轮的四个角色共享一次模型调用，图中角色之间的箭头表示职责交接。[查看各角色提示词](ROLE-PROMPTS.md)
 
 ```mermaid
 sequenceDiagram
   actor U as 用户
   participant W as 工作台
-  participant Q as 安全检查与队列
-  participant A as 生成引擎
-  participant V as 验证服务
-  U->>W: 提交需求
-  W->>Q: 校验输入和版本
-  alt 越权或能力不匹配
-    Q-->>W: 拒绝或等待澄清
-  else 确认范围与预估费用
-    Q->>A: 调度任务
-    A-->>W: 规划摘要与分文件源码流
-    opt 用户停止
-      W->>Q: 取消并保存已有片段
-      U->>W: 点击继续
-      W->>Q: 校验版本并恢复任务
-      Q->>A: 恢复上下文
+  participant Q as 安全与调度
+  participant P as 产品经理
+  participant D as 设计师
+  participant T as 测试工程师
+  participant E as 开发工程师
+  participant V as 验证沙箱
+  participant R as 修复工程师
+  U->>W: 提交需求或多处圈选
+  W->>Q: 校验输入、项目归属与版本
+  alt 安全检查未通过
+    Q-->>W: 拒绝，不进入规划
+  else 能力或范围不明确
+    Q-->>W: 展示澄清问题，等待确认
+  else 可执行
+    Q-->>W: 返回费用预估与上限
+    U->>W: 确认本轮修改
+    W->>Q: 提交至项目队列
+    rect rgb(235, 243, 255)
+      Note over P,E: 首轮共用一次混元请求，箭头表示角色间的工作依赖
+      Q->>P: 提供需求、选区和当前版本
+      P-->>W: 返回规划摘要与验收目标
+      P->>D: 明确页面流程和数据状态
+      D->>E: 定义布局、交互与响应式约束
+      P->>T: 指定关键业务行为
+      T->>E: 定义可点击操作与预期结果
+      E-->>W: 按文件实时展示源码增量
     end
-    A->>V: 编译与交互检查
-    loop 可修复失败且未用尽三轮
-      V-->>A: 返回诊断
-      A->>V: 校验局部补丁后复测
+    opt 生成途中停止后继续
+      U->>Q: 停止任务
+      Q-->>W: 保留已收到的源码与检查点
+      U->>Q: 点击继续
+      Q->>E: 复核版本与预算，恢复上下文
     end
-    V-->>W: 通过后更新预览，失败保留原版本
-    U->>W: 核对后发布
+    E->>V: 提交候选源码和验收步骤
+    V->>V: 类型检查、编译、浏览器验证
+    loop 可修复失败，最多三轮模型补丁
+      V-->>R: 返回诊断与相关源码
+      R->>E: 提交最小修改补丁
+      E->>V: 校验并应用有效补丁，重新验证
+    end
+    alt 验证通过且版本一致
+      V-->>Q: 返回制品与验证结果
+      Q-->>W: 保存版本并更新预览
+      U->>W: 核对后发布
+    else 验证失败或版本冲突
+      Q-->>W: 保留上次可用版本，展示诊断
+    end
   end
 ```
 
