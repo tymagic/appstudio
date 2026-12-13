@@ -19,7 +19,7 @@
 <text x="117" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="white">用户工作台</text>
 <path d="M117 225V2305" stroke="#B0C0D4" stroke-dasharray="4 5"/>
 <rect x="222" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
-<text x="304" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">接入网关</text>
+<text x="304" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">Go 接入服务</text>
 <path d="M304 225V2305" stroke="#B0C0D4" stroke-dasharray="4 5"/>
 <rect x="411" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
 <text x="493" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">项目与模板</text>
@@ -41,7 +41,7 @@
 <path d="M1444 225V2305" stroke="#B0C0D4" stroke-dasharray="4 5"/>
 <rect x="35" y="245" width="1490" height="49" rx="10" fill="#DCE7F7" stroke="none" stroke-width="1.5"/>
 <text x="57" y="277" font-size="20" font-weight="700" text-anchor="start" fill="#132942">01   需求与授权</text>
-<text x="1500" y="277" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">所有写请求经网关校验会话和归属，图中省略重复的网关转发。</text>
+<text x="1500" y="277" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">接入服务校验会话，各业务服务复核资源归属。省略重复转发。</text>
 <path d="M117 338H304" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
 <rect x="114" y="335" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
 <rect x="124.0" y="308" width="173.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
@@ -83,16 +83,16 @@
 <text x="1500" y="771" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">智能体服务内按角色分工，验证沙箱独立执行测试。</text>
 <path d="M683 832H1064" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <rect x="680" y="829" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
-<rect x="761.0" y="802" width="225.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="873.5" y="821" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">发件箱 → TDMQ 派发任务</text>
+<rect x="787.0" y="802" width="173.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="873.5" y="821" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">发件箱异步投递任务</text>
 <path d="M1064 880H873" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
 <rect x="1061" y="877" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
 <rect x="907.5" y="850" width="122.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="968.5" y="869" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">请求混元推理</text>
+<text x="968.5" y="869" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">申请模型调用</text>
 <path d="M873 928H1064" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
 <rect x="870" y="925" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
 <rect x="882.0" y="898" width="173.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="968.5" y="917" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">返回增量或限额结果</text>
+<text x="968.5" y="917" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">代理混元并返回增量</text>
 <path d="M1064 976H117" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
 <rect x="1061" y="973" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
 <rect x="352.5" y="946" width="476.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
@@ -138,8 +138,8 @@
 <text x="1500" y="1457" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">每轮修复后重新验证，最多三轮。手工保存与回滚也需经过验证。</text>
 <path d="M683 1518H1253" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <rect x="680" y="1515" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
-<rect x="771.0" y="1488" width="394.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="968.0" y="1507" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">按源码摘要启动隔离构建、类型检查和浏览器验证</text>
+<rect x="728.5" y="1488" width="479.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="968.0" y="1507" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">按摘要拉取候选源码，在独立沙箱完成类型检查与浏览器验证</text>
 <path d="M1253 1566H683" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <rect x="1250" y="1563" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
 <rect x="839.0" y="1536" width="258.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
@@ -185,16 +185,16 @@
 <text x="968.5" y="2049" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">获取已验证制品摘要与限时读权限</text>
 <path d="M493 2108H1444" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
 <rect x="490" y="2105" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
-<rect x="754.5" y="2078" width="428.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="968.5" y="2097" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">返回验证摘要，发布服务按摘要复制静态制品至发布桶</text>
+<rect x="797.0" y="2078" width="343.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="968.5" y="2097" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">返回验证摘要，发布服务复制制品至发布桶</text>
 <path d="M1444 2156H117" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <rect x="1441" y="2153" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
-<rect x="473.0" y="2126" width="615.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="780.5" y="2145" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">通过事件服务反馈 EdgeOne 回源、预热及探测进度。未接入的节点明确标记。</text>
+<rect x="456.0" y="2126" width="649.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="780.5" y="2145" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">全球发布时验证 EdgeOne 回源、预热和多地探测结果。未配置的步骤标记为跳过。</text>
 <path d="M1444 2204H117" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
 <rect x="1441" y="2201" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
-<rect x="600.0" y="2174" width="361.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="780.5" y="2193" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">探测通过后切换 published，返回可访问地址</text>
+<rect x="549.0" y="2174" width="463.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="780.5" y="2193" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">验证通过后切换 published。仅源站发布时返回源站地址。</text>
 <path d="M1444 2252H117" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
 <rect x="1441" y="2249" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
 <rect x="490.0" y="2222" width="581.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>

@@ -27,9 +27,9 @@ npm start
 | 版本 | 适用范围 | 运行方式 |
 | --- | --- | --- |
 | [单页演示版](app.js) | 免登录，支持完整编辑、验证、版本和发布流程 | Node、SQLite、Monaco、独立验证容器 |
-| [正式版主链路](production/) | 创建、查询、迭代、预览和发布，需自备云资源 | React、Go Web 函数、Python 事件函数、私有生成服务、MySQL、COS、EdgeOne |
+| [正式版目标架构](production/README.md) | 独立部署和扩容，现有原型仅覆盖创建、查询、迭代、预览和发布 | Go 业务容器、Node.js Worker、独立验证沙箱、MySQL、COS、可选 EdgeOne |
 
-正式版尚未在云上联调。本文的界面和交互说明均对应演示版。截图来自本地 Playwright 验收，模型响应和跨地区探测使用测试数据。
+正式版以 CVM 上的独立容器起步，按需迁入 TKE。参见[组件选型与扩容依据](production/README.md#服务边界与扩容依据)。目标架构尚未在云上联调。本文的界面和交互说明均对应演示版。截图来自本地 Playwright 验收，模型响应和跨地区探测使用测试数据。
 
 ## 代码目录
 

@@ -1,56 +1,71 @@
 # 正式版微服务设计
 
-以下两图描述独立部署的目标方案，尚未实施。点击图片可放大查看。
+**部署决策**　服务按业务职责拆分，分别构建镜像、发布和回滚。低流量阶段可在同一台腾讯云 CVM 上运行多个受信容器，独立验证环境承载用户代码。需要多节点容灾、频繁独立扩缩容时，再迁移到腾讯云容器服务 TKE。
 
-## 01 · 服务部署架构图
+本文前两图及组件选型描述目标设计。仓库现有主链路和测试方式见[当前实现](#当前实现)。演示版部署见[运维说明](../OPERATIONS.md)。
+
+## 服务部署架构图
 
 [![服务部署架构图，展示独立服务、异步事件、数据归属和信任边界](service-architecture.svg)](service-architecture.svg)
 
-## 02 · 核心交互时序图
+## 核心交互时序图
 
 [![交互时序图，覆盖需求授权、生成与续写、验证与圈选、发布与回退](service-interaction.svg)](service-interaction.svg)
 
----
+## 服务边界与扩容依据
 
-## 当前代码与部署说明
+| 服务 | 部署与职责 | 取舍与扩容依据 |
+| --- | --- | --- |
+| 入口与 Web BFF | Nginx 终止 HTTPS 并路由。Go 接入服务内的 BFF（Backend for Frontend，面向网页的后端）模块聚合项目、版本、队列和费用摘要 | 单一 Web 客户端先共用接入服务。多客户端聚合逻辑明显分化后再拆。多实例入口可切换至 CLB，避免重复代理。 |
+| 项目与模板 | 常驻 Go 容器。管理模板、草稿、历史和 `runnable` | 复用数据库连接池。先看慢查询与连接等待，再决定是否增加副本。 |
+| 任务编排 | 常驻 Go 容器。管理澄清、队列、租约、取消和恢复 | 前端提交后返回任务 ID。按最老任务等待时间、积压量和下游空闲容量调度。每个项目只允许一个活跃写任务。 |
+| 模型与预算 | 常驻 Go 容器。统一代理混元流式调用，管理密钥、费用预留和对账 | 复用上游连接。以在途请求、首字延迟、模型配额和余额限制并发。增加副本不能提高供应商额度。 |
+| 智能体执行 | Node.js Worker 消费任务，复用 [engine.mjs](../engine.mjs) 的提示词协议、增量解析和补丁校验 | 按等待时长和执行耗时扩容。规划、设计、编码、验收设计和修复是逻辑角色，避免按角色重复启动服务。 |
+| 构建与验证 | 每任务独立沙箱。预装 TypeScript、React 及 Chromium，运行时禁网，限制 CPU、内存、进程数和时间 | 沙箱与业务凭据隔离。按内存峰值和等待时间限制并行数，完成后销毁。普通业务容器只处理受信逻辑。 |
+| 实时事件 | 常驻 Go 容器通过 SSE 推送进度和批量代码增量，用户操作走 HTTP | 按活跃连接与发送积压扩容。入口关闭事件流缓冲，断线按游标补发。双向实时协作出现后再评估 WebSocket。 |
+| 发布与分发 | Go 发布服务管理 `published`、回退和撤回。按需运行探测任务，EdgeOne 负责边缘分发 | 用户访问静态作品无需经过发布服务。普通发布返回独立站点域名下的链接，由站点代理只读访问私有发布桶，全球发布单独检查回源、缓存和区域可达性。 |
 
-适合把工作台与生成任务独立扩容。当前实现覆盖创建、查询、继承已验证工程、预览、发布。演示版的多选气泡、停止续写、版本面板和完整模板库尚未移植。当前没有为此版本新购资源或完成云端验收。
+## 基础组件取舍
 
-```mermaid
-flowchart TD
-  UI[React 工作台] -->|同源 HTTPS| Go[Go SCF Web API]
-  Go --> SQL[(TDSQL-C MySQL)]
-  Go --> Source[(私有 COS 源码与构建产物)]
-  Timer[SCF 定时触发器] --> Py[Python SCF 调度]
-  Py -->|领取租约及提交结果| Go
-  Py -->|内网 HTTPS| Runtime[Node 生成服务]
-  Runtime --> Model[混元]
-  Runtime -->|Unix socket| Sandbox[无网络验证容器]
-  Go -->|发布已验收 HTML| Site[(独立 COS 站点桶)]
-  Site --> CDN[EdgeOne 加速域名]
-```
+| 组件 | 起步方案 | 引入额外复杂度的条件 |
+| --- | --- | --- |
+| 计算 | 受信服务共用 CVM，各自有镜像、资源上限和健康检查。单机存在共同故障点 | 业务要求跨节点容灾或多服务分别弹性调度时使用 TKE。无状态入口至少两个副本跨节点部署，发布前验证连接排空和故障转移。 |
+| 数据库 | 一个 TDSQL-C MySQL 集群，按服务分逻辑库、账号和权限。项目、任务、预算、发布各自拥有写权限 | 出现持续的资源争用或独立恢复需求时拆物理实例。副本数乘以每副本连接上限须低于数据库可用连接预算。 |
+| 消息 | 本地事务同时写业务记录和发件箱。投递器通过受鉴权的内部接口投递，消费者按事件 ID 去重 | 多消费者订阅、重放或积压明显影响数据库时引入 TDMQ，保留发件箱。代码增量批量发送，避免逐 Token 写库或投递。 |
+| 文件与预览 | 私有 COS 按哈希保存源码和构建产物，发布桶只存已验证静态文件。工作台、预览、作品分域 | 加速域名仅回源发布桶。不可变资源按哈希缓存，入口短缓存并支持失效。撤回需验证边缘结果。 |
+| 缓存 | 浏览器用 IndexedDB 保存作品本地状态。服务端仅短时缓存非关键读数据 | 多副本需要共享限流、热点缓存或请求合并时再引入 Redis。预算和版本以数据库为准。 |
+| 编辑器 | 正式版原型保留 CodeMirror，演示版使用 Monaco。工作台按需加载编辑器 | 正式版对齐文件树、查找和编辑体验时优先复用已验证的 Monaco 封装，避免同时加载两套编辑器。 |
+| 观测与成本 | 结构化日志进入 CLS，Trace ID 贯穿入口、事件与模型调用。CAM 按服务授权，密钥集中托管 | 监测队列等待、首字延迟、验证成功率、每次成功交付成本及未结算用量。用相同业务负载比较主机、数据库、模型、日志和出网总成本。 |
 
-## 构建与测试
+### 一致性与失败处理
 
-在仓库根目录先执行 npm ci 和 npm run build。Go 1.24+、Python 3.11+、Node 22.22+。以下命令在仓库根目录的 Bash 中运行。
+- **任务与预算**　按任务 ID 幂等预留，编排服务确认预留后才派发。投递失败可重试，最终取消时释放未使用预留。缺少用量回执时进入对账，禁止重复扣费。
+- **代码与版本**　先上传并核对不可变对象，再按项目版本和租约条件更新指针。旧任务回包、验证失败及冲突均不得覆盖已验证版本。
+- **普通与全球发布**　仅发布用户确认的已验证版本。探测失败保留上一版本，主动撤回优先于自动回退。没有加速域名时明确显示未配置，源站可用不代表已加速。
+
+## 当前实现
+
+当前目录是可分模块测试的主链路原型。已包含 [React 前端](web/src.tsx)、[Go API](api/main.go)、[Python 单次领取任务入口](agent/index.py) 和 [Node.js 生成服务](runtime.mjs)。现有 Python 入口串联领取、检查、生成和回传。目标方案让编排服务与 Node.js Worker 承接这段调度，避免长期维护两套任务协议。迁移时必须按任务分流，禁止两套执行器同时领取相同任务。
+
+现有 API 在 MySQL 事务中检查幂等键并扣减每日任务名额，按 UTC 每天最多 10 个。该限制仅属于原型。微服务拆分、跨节点容灾、完整费用对账和真实 CDN 联调均未完成。
+
+### 构建与测试
+
+在仓库根目录先运行 `npm ci` 和 `npm run build`。以下命令使用 Bash、Go 1.24+、Python 3.11+、Node.js 22.22+。
 
 ```sh
 (cd production/web && npm ci && npm run build)
-(cd production/api && go test ./... && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o studio . && chmod +x scf_bootstrap && zip ../../api.zip studio scf_bootstrap)
-(cd production/agent && python -m unittest && zip ../../agent.zip index.py)
+(cd production/api && go test ./... && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o studio .)
+(cd production/agent && python -m unittest)
 node production/runtime.test.mjs
 ```
 
-最后一项需要 Edge，可用 BROWSER_PATH 指定 Chromium。测试注入模拟模型流，实际编译并操作嵌套 iframe。
+最后一项使用模拟模型和真实编译、浏览器交互，需要 Edge 或通过 `BROWSER_PATH` 指定 Chromium。
 
-## 部署顺序
+### 原型联调顺序
 
-1. 准备 VPC 内 MySQL 8 兼容实例，在空库执行 [schema.sql](api/schema.sql)。创建两个独立 COS 桶，私有桶禁止公网读取，站点桶只授权加速服务回源。EdgeOne 配置独立 HTTPS 站点域名，保留对象路径与 HTML 类型，按内容哈希缓存。工作台和用户作品必须分域。
-2. 参考根目录 [compose.yaml](../compose.yaml) 单独运行 verifier 服务。生成服务从仓库根目录启动 `node production/runtime.mjs`，挂载相同的验证 socket。配置 CHECK_SOCKET、HY_KEY、HY_ENDPOINT、RUNTIME_TOKEN。仅在内网 TLS 网关后暴露 9000 端口。验证容器禁网，不能挂载模型凭证。
-3. 将 api.zip 部署为 Linux x86_64 [腾讯云 Web 函数](https://cloud.tencent.com/document/product/583/56126)，启动文件 scf_bootstrap，端口 9000。设置 MYSQL_DSN、STUDIO_ORIGIN、EDGE_ORIGIN、PRIVATE_BUCKET_URL、SITE_BUCKET_URL、WORKER_TOKEN。Origin 不带末尾斜线。通过密钥管理注入最小权限的 TENCENTCLOUD_SECRET_ID、TENCENTCLOUD_SECRET_KEY 和可选 TENCENTCLOUD_SESSION_TOKEN，临时身份到期前轮换。公网只路由 /api/，/internal/ 仅允许调度服务访问。
-4. agent.zip 用 Python 事件函数入口 index.main_handler。设置 WORKER_ORIGIN、WORKER_TOKEN、RUNTIME_ORIGIN、RUNTIME_TOKEN。两组地址使用内网 HTTPS，两组令牌独立且至少 32 个随机字节。建议超时 660 秒，初始并发 1。定时领取一条任务，租约 12 分钟。启用定时器会产生调用费用。
-5. 将 web/dist 部署到工作台 HTTPS 域名，同源反向代理 /api/ 到 Go，保留 Origin 和 Cookie。依次验收新会话、重复幂等键、越权拒绝、排队、验证失败、从成功版本继续、发布后访问 CDN 地址并对比内容摘要。
-
-## 运维边界
-
-Go 在同一事务里写入任务并扣减每天 10 个全站任务名额，按 UTC 重置。任务数不能替代实际金额上限，请同时设置模型侧额度。Python 调度与生成引擎分离，规划和首轮实现共享一次模型调用。匿名 Cookie 依赖 HTTPS。正式公网开放前需完成身份与滥用管控、密钥轮转、租约故障演练、数据库备份恢复、费用告警和全链路监测。未验证 CDN 回源前不要对外宣称已完成加速。
+1. 准备内网 MySQL 8 兼容库，执行 [schema.sql](api/schema.sql)。准备独立的私有源码桶与站点桶，配置站点 HTTPS 加速域名。原型的发布接口依赖该域名。
+2. 使用 [compose.yaml](../compose.yaml) 中的 verifier 服务，生成服务从仓库根目录运行 `node production/runtime.mjs`。共享验证套接字，配置 `CHECK_SOCKET`、`HY_KEY`、`HY_ENDPOINT`、`RUNTIME_TOKEN`。验证环境不挂载模型密钥。
+3. Go API 和 Node.js 服务分别监听各自容器内的 9000 端口。Go 配置 `MYSQL_DSN`、`STUDIO_ORIGIN`、`EDGE_ORIGIN`、`PRIVATE_BUCKET_URL`、`SITE_BUCKET_URL` 和 `WORKER_TOKEN`。通过安全渠道注入 COS 所需的临时身份变量，避免把凭据写入镜像和仓库。
+4. 调度器按需调用 Python 入口 `index.main_handler`，每次领取一条任务。设置 `WORKER_ORIGIN`、`WORKER_TOKEN`、`RUNTIME_ORIGIN`、`RUNTIME_TOKEN`。两组地址分别指向内网 HTTPS 的 Go API 和生成服务，两组令牌独立。超时需留出回传时间，当前任务租约为 12 分钟。
+5. 将 `web/dist` 部署到工作台域名，公开入口只代理 `/api/` 至 Go，保留 Origin 和 Cookie。`/internal/` 仅允许内部调度器访问。用重复提交、跨会话访问、验证失败、基于成功版本迭代、发布后内容核对逐项验收。
