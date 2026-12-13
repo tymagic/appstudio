@@ -25,13 +25,13 @@
 <text x="493" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">项目与模板</text>
 <path d="M493 225V2305" stroke="#B0C0D4" stroke-dasharray="4 5"/>
 <rect x="601" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
-<text x="683" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">任务编排</text>
+<text x="683" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">Go + Temporal</text>
 <path d="M683 225V2305" stroke="#B0C0D4" stroke-dasharray="4 5"/>
 <rect x="791" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
 <text x="873" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">模型与预算</text>
 <path d="M873 225V2305" stroke="#B0C0D4" stroke-dasharray="4 5"/>
 <rect x="982" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
-<text x="1064" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">智能体执行</text>
+<text x="1064" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">TypeScript 执行</text>
 <path d="M1064 225V2305" stroke="#B0C0D4" stroke-dasharray="4 5"/>
 <rect x="1171" y="171" width="164" height="54" rx="12" fill="#E0EAFE" stroke="none" stroke-width="1.5"/>
 <text x="1253" y="205" font-size="18" font-weight="700" text-anchor="middle" fill="#2458C6">构建与验证</text>
@@ -80,11 +80,11 @@
 <text x="778.0" y="711" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">幂等预留预算</text>
 <rect x="35" y="739" width="1490" height="49" rx="10" fill="#DCE7F7" stroke="none" stroke-width="1.5"/>
 <text x="57" y="771" font-size="20" font-weight="700" text-anchor="start" fill="#132942">02   角色协作与生成恢复</text>
-<text x="1500" y="771" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">智能体服务内按角色分工，验证沙箱独立执行测试。</text>
+<text x="1500" y="771" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">Go 工作流调度角色步骤，TypeScript 执行决策循环。</text>
 <path d="M683 832H1064" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <rect x="680" y="829" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
-<rect x="787.0" y="802" width="173.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="873.5" y="821" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">发件箱异步投递任务</text>
+<rect x="772.0078125" y="802" width="202.984375" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="873.5" y="821" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">Temporal 调度 Activity</text>
 <path d="M1064 880H873" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
 <rect x="1061" y="877" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
 <rect x="907.5" y="850" width="122.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
@@ -111,20 +111,20 @@
 <text x="590.5" y="1109" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">开发工程师 · 按文件生成代码，经实时事件服务推送增量，断线后按序号补发</text>
 <path d="M117 1168H683" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
 <rect x="114" y="1165" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
-<rect x="296.5" y="1138" width="207.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="400.0" y="1157" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">停止任务，冻结执行租约</text>
+<rect x="288.0" y="1138" width="224.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="400.0" y="1157" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">停止信号，撤销本轮写权限</text>
 <path d="M683 1216H493" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
 <rect x="680" y="1213" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
-<rect x="527.0" y="1186" width="122.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="588.0" y="1205" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">保存已收代码</text>
+<rect x="518.5" y="1186" width="139.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="588.0" y="1205" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">确认草稿检查点</text>
 <path d="M117 1264H683" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
 <rect x="114" y="1261" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
-<rect x="288.0" y="1234" width="224.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="400.0" y="1253" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">继续时复核版本和剩余额度</text>
+<rect x="271.0" y="1234" width="258.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="400.0" y="1253" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">继续信号，复核版本和剩余额度</text>
 <path d="M683 1312H1064" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <rect x="680" y="1309" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
-<rect x="744.5" y="1282" width="258.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="873.5" y="1301" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">从检查点恢复，旧租约回包作废</text>
+<rect x="753.0" y="1282" width="241.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="873.5" y="1301" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">从草稿续写，拒绝旧代次回包</text>
 <path d="M1064 1360H493" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
 <rect x="1061" y="1357" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
 <rect x="625.0" y="1330" width="307.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>

@@ -42,8 +42,8 @@
 <rect x="424" y="338" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="442" y="353" width="5" height="24" rx="2" fill="#2458C6" stroke="none" stroke-width="1.5"/>
 <text x="459" y="373" font-size="22" font-weight="700" text-anchor="start" fill="#132942">任务编排服务</text>
-<text x="444" y="403" font-size="16" font-weight="600" text-anchor="start" fill="#2458C6">Go 容器  ·  任务库</text>
-<text x="444" y="440" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">能力澄清、队列、租约、幂等</text>
+<text x="444" y="403" font-size="16" font-weight="600" text-anchor="start" fill="#2458C6">Go  ·  Temporal Go SDK</text>
+<text x="444" y="440" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">工作流、澄清、超时与幂等</text>
 <text x="444" y="468" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">停止与续写、最多三轮修复</text>
 <rect x="796" y="338" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="814" y="353" width="5" height="24" rx="2" fill="#2458C6" stroke="none" stroke-width="1.5"/>
@@ -62,10 +62,10 @@
 <path d="M966 491V530" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)" marker-start="url(#m3)"/>
 <path d="M1338 491V530" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)" marker-start="url(#m3)"/>
 <rect x="52" y="532" width="1456" height="78" rx="14" fill="#EDE9FC" stroke="#D2C8F3" stroke-width="1.5"/>
-<text x="78" y="566" font-size="22" font-weight="700" text-anchor="start" fill="#6749BA">任务与事件投递</text>
-<text x="78" y="591" font-size="16" font-weight="400" text-anchor="start" fill="#6749BA">事务发件箱  ·  可接 TDMQ</text>
-<text x="402" y="565" font-size="19" font-weight="600" text-anchor="start" fill="#132942">业务变更与事件同事务落库 → 异步投递 → 按事件 ID 去重 → 有限重试与死信处理</text>
-<text x="402" y="591" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">任务就绪  /  代码增量  /  检查点  /  验证结果  /  发布进度  /  撤回请求</text>
+<text x="78" y="566" font-size="22" font-weight="700" text-anchor="start" fill="#6749BA">Temporal 服务与业务事件</text>
+<text x="78" y="591" font-size="16" font-weight="400" text-anchor="start" fill="#6749BA">工作流历史独立持久化</text>
+<text x="402" y="565" font-size="19" font-weight="600" text-anchor="start" fill="#132942">任务发件箱 → 启动工作流 → Temporal 任务队列 → Activity Worker</text>
+<text x="402" y="591" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">业务事件独立投递  /  代码增量  /  验证结果  /  发布进度  /  按事件 ID 去重</text>
 <path d="M222 612V649" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <path d="M594 612V649" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)" marker-start="url(#m3)"/>
 <path d="M966 612V649" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)" marker-start="url(#m3)"/>
@@ -79,9 +79,9 @@
 <rect x="424" y="650" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="442" y="665" width="5" height="24" rx="2" fill="#007467" stroke="none" stroke-width="1.5"/>
 <text x="459" y="685" font-size="22" font-weight="700" text-anchor="start" fill="#132942">智能体执行服务</text>
-<text x="444" y="715" font-size="16" font-weight="600" text-anchor="start" fill="#007467">Node.js Worker  ·  按积压扩容</text>
+<text x="444" y="715" font-size="16" font-weight="600" text-anchor="start" fill="#007467">TypeScript  ·  Activity Worker</text>
 <text x="444" y="752" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">规划、设计、编码、选区建议与修复</text>
-<text x="444" y="780" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">经模型服务推理，回传检查点</text>
+<text x="444" y="780" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">上下文检索、工具授权与检查点</text>
 <rect x="796" y="650" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="814" y="665" width="5" height="24" rx="2" fill="#007467" stroke="none" stroke-width="1.5"/>
 <text x="831" y="685" font-size="22" font-weight="700" text-anchor="start" fill="#132942">构建与验证服务</text>
