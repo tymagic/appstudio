@@ -418,10 +418,22 @@ function openSelection(){
  const frame=screen.querySelector('iframe')
  if(!frame)return
  const a=frame.getBoundingClientRect(),b=screen.getBoundingClientRect()
+ const occupied=[]
  items.forEach(({region},i)=>{
  const [x,y,w,h]=region.slice(3).split(' / ')[0].split(',').map(Number)
  const ring=ink(screen,i+1)
  Object.assign(ring.style,{left:a.left-b.left+x+screen.scrollLeft-6+'px',top:a.top-b.top+y+screen.scrollTop-5+'px',width:Math.max(22,w+10)+'px',height:Math.max(22,h+9)+'px'})
+ const badge=ring.querySelector('button'),box=badge.getBoundingClientRect()
+ const cx=Math.min(b.right-15,Math.max(b.left+15,box.left+12))
+ const cy=Math.min(b.bottom-15,Math.max(b.top+15,box.top+12))
+ const side=cx>b.left+b.width/2?-1:1
+ for(let n=0;n<12;n++){
+ const px=cx+side*(n%6)*29,py=cy+(cy>b.top+b.height/2?-29:29)*Math.floor(n/6)
+ if(px<b.left+12||px>b.right-12||occupied.some(([u,v])=>Math.abs(u-px)<26&&Math.abs(v-py)<26))continue
+ occupied.push([px,py])
+ badge.style.transform='translate('+(px-box.left-12)+'px,'+(py-box.top-12)+'px)'
+ break
+ }
  })
  }
  let editing=-1,busy=false,ticket=0,pending=false,focused=0
