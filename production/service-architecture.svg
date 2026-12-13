@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1190" viewBox="0 0 1560 1190" role="img" aria-labelledby="header desc">
-<title id="header">微服务独立部署架构</title><desc id="desc">各服务独立打包与发布。小规模共用 CVM，持续高负载时迁入 TKE，按请求、连接或队列分别扩容。</desc>
+<title id="header">K8s 微服务部署架构</title><desc id="desc">8 个服务独立发布  ·  Deployment 管理常驻副本  ·  HPA 弹性伸缩  ·  Job 调度验证和探测任务</desc>
 <style>text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}</style>
 <defs>
 <marker id="m0" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#455D76" d="M0 0L8 4 0 8Z"/></marker>
@@ -10,9 +10,9 @@
 </defs>
 <rect x="0" y="0" width="1560" height="1190" rx="0" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
 <rect x="0" y="0" width="1560" height="143" rx="0" fill="#132942" stroke="none" stroke-width="1.5"/>
-<text x="52" y="38" font-size="17" font-weight="700" text-anchor="start" fill="#A6CDFE">APP STUDIO    /    01     •     腾讯云</text>
-<text x="52" y="87" font-size="36" font-weight="700" text-anchor="start" fill="white">微服务独立部署架构</text>
-<text x="52" y="122" font-size="18" font-weight="400" text-anchor="start" fill="#DAE6F5">各服务独立打包与发布。小规模共用 CVM，持续高负载时迁入 TKE，按请求、连接或队列分别扩容。</text>
+<text x="52" y="38" font-size="17" font-weight="700" text-anchor="start" fill="#A6CDFE">APP STUDIO    /    01     •     正式版</text>
+<text x="52" y="87" font-size="36" font-weight="700" text-anchor="start" fill="white">K8s 微服务部署架构</text>
+<text x="52" y="122" font-size="18" font-weight="400" text-anchor="start" fill="#DAE6F5">8 个服务独立发布  ·  Deployment 管理常驻副本  ·  HPA 弹性伸缩  ·  Job 调度验证和探测任务</text>
 <rect x="1304" y="46" width="204" height="48" rx="24" fill="#26415E" stroke="none" stroke-width="1.5"/>
 <text x="1406" y="77" font-size="17" font-weight="600" text-anchor="middle" fill="white">目标架构  ·  未部署</text>
 <rect x="52" y="172" width="340" height="92" rx="14" fill="#E8F0FF" stroke="#BDCFF6" stroke-width="1.5"/>
@@ -20,7 +20,7 @@
 <text x="222.0" y="239" font-size="17" font-weight="400" text-anchor="middle" fill="#455D76">React · 按需加载编辑器</text>
 <rect x="424" y="172" width="712" height="92" rx="14" fill="#E8F0FF" stroke="#BDCFF6" stroke-width="1.5"/>
 <text x="780.0" y="209" font-size="22" font-weight="700" text-anchor="middle" fill="#2458C6">HTTPS 入口  →  Go 接入服务</text>
-<text x="780.0" y="239" font-size="17" font-weight="400" text-anchor="middle" fill="#455D76">Nginx 或 CLB 负责路由  ·  Web BFF 负责会话、需求检查和接口聚合</text>
+<text x="780.0" y="239" font-size="17" font-weight="400" text-anchor="middle" fill="#455D76">Ingress 负责路由  ·  Web BFF 负责会话、需求检查和接口聚合</text>
 <rect x="1168" y="172" width="340" height="92" rx="14" fill="#E8F0FF" stroke="#BDCFF6" stroke-width="1.5"/>
 <text x="1338.0" y="209" font-size="22" font-weight="700" text-anchor="middle" fill="#2458C6">站点访客</text>
 <text x="1338.0" y="239" font-size="17" font-weight="400" text-anchor="middle" fill="#455D76">仅访问已发布的站点域名</text>
@@ -41,7 +41,7 @@
 <text x="72" y="468" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">管理 draft 与 runnable 指针</text>
 <rect x="424" y="338" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="442" y="353" width="5" height="24" rx="2" fill="#2458C6" stroke="none" stroke-width="1.5"/>
-<text x="459" y="373" font-size="22" font-weight="700" text-anchor="start" fill="#132942">任务编排服务</text>
+<text x="459" y="373" font-size="22" font-weight="700" text-anchor="start" fill="#132942">工作流编排服务</text>
 <text x="444" y="403" font-size="16" font-weight="600" text-anchor="start" fill="#2458C6">Go  ·  Temporal Go SDK</text>
 <text x="444" y="440" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">工作流、澄清、超时与幂等</text>
 <text x="444" y="468" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">停止与续写、最多三轮修复</text>
@@ -53,7 +53,7 @@
 <text x="816" y="468" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">统一代理腾讯混元，隔离密钥</text>
 <rect x="1168" y="338" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="1186" y="353" width="5" height="24" rx="2" fill="#2458C6" stroke="none" stroke-width="1.5"/>
-<text x="1203" y="373" font-size="22" font-weight="700" text-anchor="start" fill="#132942">发布服务</text>
+<text x="1203" y="373" font-size="22" font-weight="700" text-anchor="start" fill="#132942">发布与分发服务</text>
 <text x="1188" y="403" font-size="16" font-weight="600" text-anchor="start" fill="#2458C6">Go 容器  ·  发布库</text>
 <text x="1188" y="440" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">校验制品摘要、版本切换与撤回</text>
 <text x="1188" y="468" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">管理独立的 published 指针</text>
@@ -85,7 +85,7 @@
 <rect x="796" y="650" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="814" y="665" width="5" height="24" rx="2" fill="#007467" stroke="none" stroke-width="1.5"/>
 <text x="831" y="685" font-size="22" font-weight="700" text-anchor="start" fill="#132942">构建与验证服务</text>
-<text x="816" y="715" font-size="16" font-weight="600" text-anchor="start" fill="#007467">独立沙箱  ·  每任务一个运行环境</text>
+<text x="816" y="715" font-size="16" font-weight="600" text-anchor="start" fill="#007467">Job  ·  独立节点池与隔离沙箱</text>
 <text x="816" y="752" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">预装编译器与浏览器，运行时禁网</text>
 <text x="816" y="780" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">类型检查、构建、浏览器交互回归</text>
 <rect x="1168" y="650" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
@@ -117,7 +117,7 @@
 <rect x="52" y="1019" width="1456" height="79" rx="14" fill="#132942" stroke="none" stroke-width="1.5"/>
 <text x="78" y="1052" font-size="20" font-weight="700" text-anchor="start" fill="white">全链路治理</text>
 <text x="78" y="1078" font-size="16" font-weight="400" text-anchor="start" fill="#A6CDFE">CAM 最小权限</text>
-<text x="377" y="1066" font-size="18" font-weight="500" text-anchor="start" fill="white">凭据集中托管      /      Trace ID 贯穿请求与事件      /      CLS 脱敏日志      /      监控、告警、成本核算</text>
+<text x="377" y="1066" font-size="18" font-weight="500" text-anchor="start" fill="white">OpenTelemetry 链路追踪    /    Prometheus 指标    /    CLS 脱敏日志    /    告警与成本核算</text>
 <path d="M54 1144H105" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
 <text x="119" y="1150" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">同步调用</text>
 <path d="M251 1144H302" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>

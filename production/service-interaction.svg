@@ -10,7 +10,7 @@
 </defs>
 <rect x="0" y="0" width="1560" height="2393" rx="0" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
 <rect x="0" y="0" width="1560" height="143" rx="0" fill="#132942" stroke="none" stroke-width="1.5"/>
-<text x="52" y="38" font-size="17" font-weight="700" text-anchor="start" fill="#A6CDFE">APP STUDIO    /    02     •     腾讯云</text>
+<text x="52" y="38" font-size="17" font-weight="700" text-anchor="start" fill="#A6CDFE">APP STUDIO    /    02     •     正式版</text>
 <text x="52" y="87" font-size="36" font-weight="700" text-anchor="start" fill="white">核心交互时序</text>
 <text x="52" y="122" font-size="18" font-weight="400" text-anchor="start" fill="#DAE6F5">从输入需求到全球发布。箭头表示发起方与接收方，彩色分支只在对应条件下执行。</text>
 <rect x="1304" y="46" width="204" height="48" rx="24" fill="#26415E" stroke="none" stroke-width="1.5"/>
