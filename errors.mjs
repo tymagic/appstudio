@@ -220,6 +220,13 @@ export const catalog = [
   ],
 ]
 export function failure(message, language = 'zh', explicitCode) {
+  // 先按验证器生成的固定前缀分类。用户控件名和预期文案可能含“费用”“存储”等词。
+  if (
+    !explicitCode &&
+    /^构建失败 · (?:未能操作|操作后未出现|未能打开|未能完成|验收|目标标题|页面为空|App 未渲染)/.test(message)
+  )
+    explicitCode = 'BUILD_002'
+  if (!explicitCode && /^构建失败 · TS\d+/.test(message)) explicitCode = 'BUILD_001'
   const [code, , zh, en] =
     catalog.find(([key]) => key === explicitCode) ?? catalog.find(([, pattern]) => pattern.test(message))
   const locale = /^en\b/i.test(language) ? 'en' : 'zh'

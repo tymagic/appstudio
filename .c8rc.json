@@ -11,7 +11,8 @@
     "queue.mjs",
     "errors.mjs",
     "quota.mjs",
-    "frame-html.mjs"
+    "frame-html.mjs",
+    "acceptance.mjs"
   ],
   "reporter": [
     "text",

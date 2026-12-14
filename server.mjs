@@ -4,7 +4,14 @@ import { failure } from './errors.mjs'
 import { scheduler, assertScope, inspect, guardInput } from './queue.mjs'
 import { setTimeout as waitForProbe } from 'node:timers/promises'
 import { buildApp, validateFiles } from './check.mjs'
-import { engineer, restoreCheck, requestData, streamModel, sourceApp } from './engine.mjs'
+import {
+  engineer,
+  beforeRepeatedEntry,
+  restoreCheck,
+  requestData,
+  streamModel,
+  sourceApp,
+} from './engine.mjs'
 import { shell, policy } from './frame-html.mjs'
 import { gzipSync } from 'node:zlib'
 import http from 'node:http'
@@ -312,8 +319,11 @@ function repairPack(owner, p, trace, continuing = false) {
   )
   assertScope(first.text)
   const smoke = restoreCheck(events)
+  const earlier = continuing ? null : beforeRepeatedEntry(events, r.status, smoke)
+  if (earlier) validateFiles(earlier)
   const resume = {
-    files,
+    files: earlier ?? files,
+    restoredEntry: !!earlier,
     smoke,
     prompt: first.text,
     planRecovery: planFailure
@@ -386,6 +396,7 @@ async function generate(
     else event('初始化', '项目已就绪，已整理本轮需求')
     if (q.target) event('初始化', '已载入本轮圈选范围和修改要求')
     if (q.max) event('初始化', '已核对本轮预估费用上限并登记用量预留')
+    if (resume?.restoredEntry) event('初始化', '已恢复首次入口失败时的可编译快照，避免沿用无效补丁')
     if (prefix) event('执行', '从已保存的代码断点继续')
     else if (resume) event('修复', '已恢复失败源码 · 重新验证，最多 ' + MAX_REPAIRS + ' 次模型修复')
     else event('规划', plan.goal)

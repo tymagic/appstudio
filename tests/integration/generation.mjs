@@ -400,3 +400,65 @@ await engineer({
 })
 assert.equal(called, 1)
 console.log('PASS PLAN_002 resume with 14 required inputs and submit')
+
+// 首屏表单不需要虚构入口。保留业务校验，实际选择目标选项并提交流程。
+const quotePath =
+  '新建估算>选择:项目类型=编辑插画>选择:授权范围=独家授权>选择:使用媒介=线上发布>填写:预计工时=12>填写:修改轮次=2>生成报价'
+const quoteResult = '报价已生成'
+const directForm = files(`import './style.css'
+function App(){
+ const [done,save]=React.useState(false)
+ return <form onSubmit={e=>{
+   e.preventDefault()
+   const f=new FormData(e.currentTarget)
+   save(['art','exclusive','web','1','12','2'].join()===Array.from(f.values()).join())
+ }}>
+ <label>项目类型 <em>必填</em><select name="kind"><option value="art">编辑插画</option></select></label>
+ <label>授权范围 <em>必填</em><select name="scope"><option value="other">非独家授权</option><option value="exclusive">独家授权</option></select></label>
+ <label>使用媒介 <em>必填</em><select name="media"><option value="web">线上发布</option></select></label>
+ <label><span>场景数量 <em>必填</em></span><input type="number" name="count" min="1" /></label>
+ <label>预计工时<input name="hours" type="number" /></label>
+ <label>修改轮次<input name="edits" type="number" /></label>
+ <button type="submit">生成报价</button>{done&&<p>报价已生成</p>}</form>
+}`)
+const actualChecks = []
+const accepted = await engineer({
+  resume: { files: { ...directForm }, smoke: [quotePath, quoteResult], prompt: '做一个插画师报价工具' },
+  event(role, text, extra) {
+    if (extra?.check) actualChecks.push(extra.check)
+  },
+  emit() {},
+  signal: new AbortController().signal,
+  call() {
+    assert.fail('表单已存在时应直接验收，不调用模型修改源码')
+  },
+})
+assert.deepEqual(actualChecks, [
+  [quotePath.slice(5).replace('生成报价', '填写:场景数量=1>生成报价'), quoteResult],
+])
+assert.equal(accepted.files['App.tsx'], directForm['App.tsx'].replace("import './style.css'", ''))
+await assert.rejects(
+  buildApp(accepted.files, [quotePath.replace('独家授权', '未知选项'), quoteResult, 'form-entry'], true),
+  /未能操作 授权范围.*选择:授权范围/,
+)
+await assert.rejects(buildApp(accepted.files, [quotePath, '错误的成功提示', 'form-entry'], true), /未出现/)
+const untouched = { ...accepted.files }
+let tries = 0
+await assert.rejects(
+  engineer({
+    resume: { files: untouched, smoke: [quotePath, quoteResult], prompt: '必须提供新建估算入口' },
+    event() {},
+    emit() {},
+    signal: new AbortController().signal,
+    call: async (_, round, send) => {
+      tries++
+      send(round === 1 ? 'NONE' : JSON.stringify([{ file: 'App.tsx', old: 'min="1"', new: 'min="0"' }]))
+    },
+  }),
+  /未能操作 新建估算/,
+)
+assert.equal(tries, 3)
+assert.deepEqual(untouched, accepted.files)
+console.log(
+  'PASS reconcile redundant entry, select exact option, keep required fields, rollback ineffective patch',
+)

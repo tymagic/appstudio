@@ -2,6 +2,7 @@
 import http from 'node:http'
 import ts from 'typescript'
 import { chromium } from 'playwright-core'
+import { parseActions } from './acceptance.mjs'
 import { shell } from './frame-html.mjs'
 import { rmSync } from 'node:fs'
 const socket = process.env.CHECK_SOCKET
@@ -323,6 +324,19 @@ function compile(files) {
     )
       throw Error(name + ' 仅允许自包含 React 代码，去掉外部资源、导航、弹窗或危险调用')
     if (autoRepair) {
+      // 沙箱已单独注入本工程的 style.css，仅移除同一文件的重复副作用导入。
+      const styles = ast.statements.filter(
+        (n) =>
+          ts.isImportDeclaration(n) &&
+          !n.importClause &&
+          !n.attributes &&
+          n.moduleSpecifier.text === './style.css',
+      )
+      if (styles.length) {
+        let next = text
+        for (const item of styles.reverse()) next = next.slice(0, item.getStart()) + next.slice(item.end)
+        return { typeFixes: { [name]: next }, fixKind: '重复样式引入' }
+      }
       const bridge = normalizeReactBridge(ast)
       if (bridge) return { typeFixes: { [name]: bridge }, fixKind: 'React 静态引用' }
       const imports = ast.statements.filter(
@@ -466,24 +480,89 @@ async function control(frame, name) {
   return (await exact.isVisible()) ? exact : frame.getByText(name).first()
 }
 
-async function fillControl(frame, label, value) {
-  let field = frame.getByLabel(label, { exact: true })
-  if (!(await field.count())) {
-    // 标签可附加必填标识、单位和错误文案；只接受唯一匹配的标签前缀。
-    const escaped = label.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')
-    field = frame.getByLabel(new RegExp('^' + escaped + '(?:\\s|\\*|必填|$)'))
-  }
+// 仅匹配可见且唯一的控件。旧协议允许通过“填写”选择下拉选项。
+async function fieldFor(scope, label) {
+  const visible = scope.locator('input:visible,textarea:visible,select:visible')
+  const exact = scope.getByLabel(label, { exact: true }).and(visible)
+  if (await exact.count()) return exact
+  const escaped = label.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')
+  return scope.getByLabel(new RegExp('^' + escaped + '(?:\\s|\\*|必填|$)')).and(visible)
+}
+async function fillControl(frame, action) {
+  const { name, value, kind } = action
+  const field = await fieldFor(frame, name)
   const timeout = 1800
   const tag = await field.evaluate((el) => el.tagName, undefined, { timeout })
-  if (tag !== 'SELECT') return field.fill(value, { timeout })
-  const options = await field
-    .locator('option')
-    .evaluateAll((list) => list.map((o) => ({ label: o.label.trim(), value: o.value })))
+  if (tag !== 'SELECT') {
+    if (kind === '选择') throw Error('目标不是下拉框')
+    return field.fill(value, { timeout })
+  }
+  const options = await field.locator('option').evaluateAll((list) =>
+    list.map((o) => ({
+      label: o.label.trim(),
+      value: o.value,
+      disabled: o.matches(':disabled'),
+      index: o.index,
+    })),
+  )
   const exact = options.filter((o) => o.label === value)
   const matches = exact.length ? exact : options.filter((o) => o.value === value)
-  if (matches.length !== 1) throw Error('选项缺失或不唯一')
-  await field.selectOption({ value: matches[0].value }, { timeout })
+  if (matches.length !== 1 || matches[0].disabled) throw Error('选项缺失或不唯一')
+  await field.selectOption({ index: matches[0].index }, { timeout })
+  if ((await field.inputValue({ timeout })) !== matches[0].value) throw Error('选项未生效')
   return matches[0].label
+}
+
+// 只有后续字段及提交按钮唯一、同属一个可见表单时才认为首屏已经处于目标状态。
+// 缺失字段、重复名称、隐藏的入口或普通业务按钮均不可自动跳过。
+async function formReady(frame, actions) {
+  const entry = actions[0].name
+  if (
+    (await frame.getByRole('button', { name: entry, exact: true, includeHidden: true }).count()) ||
+    (await frame.getByText(entry, { exact: true }).count())
+  )
+    return false
+  const submit = frame.getByRole('button', { name: actions.at(-1).name, exact: true })
+  if ((await submit.count()) !== 1 || !(await submit.evaluate((el) => el.type === 'submit'))) return false
+  const form = submit.locator('xpath=ancestor::form[1]')
+  if ((await form.count()) !== 1) return false
+  for (const action of actions.slice(1, -1)) {
+    const field = await fieldFor(frame, action.name)
+    if ((await field.count()) !== 1 || (await (await fieldFor(form, action.name)).count()) !== 1) return false
+    if (action.kind === '选择' && !(await field.evaluate((el) => el.tagName === 'SELECT'))) return false
+  }
+  return true
+}
+
+// 只从当前提交表单的必填、空白数值控件推导演示输入，不覆盖模型已给定的值。
+async function missingNumbers(target, actions) {
+  const form = target.locator('xpath=ancestor::form[1]')
+  const missing = await form.locator('input[type=number]:visible:enabled').evaluateAll((nodes) =>
+    nodes.flatMap((el) => {
+      const label = el.labels?.[0]
+      const caption = label?.querySelector('span')?.innerText || label?.innerText || ''
+      const name = (el.getAttribute('aria-label') || caption.split(/必填|\*|\n/)[0]).trim()
+      if (
+        el.value ||
+        el.readOnly ||
+        !name ||
+        !(el.required || el.getAttribute('aria-required') === 'true' || /必填|\*/.test(caption))
+      )
+        return []
+      const value = el.min || '1'
+      const probe = el.cloneNode()
+      probe.value = value
+      return probe.value && probe.validity.valid ? [{ name, value }] : []
+    }),
+  )
+  const extra = []
+  for (const { name, value } of missing) {
+    if (actions.some((a) => a.name === name) || /[=＝:：>|｜\r\n]/.test(name)) continue
+    const text = '填写:' + name + '=' + value
+    if (text.length <= 40 && (await (await fieldFor(form, name)).count()) === 1)
+      extra.push({ name, value, text, kind: '填写' })
+  }
+  return extra
 }
 
 // 旧计划可能遗漏必填标题。仅复用同一表单首个已选示例，不读取预期结果作为输入。
@@ -524,15 +603,20 @@ async function finishLegacyForm(frame, action, expected) {
 // 只返回可见控件的标签，不采集输入值、页面源码或浏览器存储。
 async function controlsHint(frame) {
   const names = await frame
-    .locator('button:visible,input:visible,textarea:visible,[role=button]:visible')
+    .locator('button:visible,input:visible,textarea:visible,select:visible,[role=button]:visible')
     .evaluateAll((nodes) =>
       nodes
         .slice(0, 16)
         .map((node) => {
-          const isField = node.matches('input,textarea')
-          const label =
-            node.getAttribute('aria-label') || (isField ? node.labels?.[0]?.textContent : node.textContent)
-          return label && (isField ? '填写:' : '点击:') + label.replace(/\s+/g, ' ').trim().slice(0, 32)
+          const isField = node.matches('input,textarea,select')
+          const related = node.labels?.[0]?.cloneNode(true)
+          related?.querySelectorAll('input,textarea,select,small').forEach((n) => n.remove())
+          const label = node.getAttribute('aria-label') || (isField ? related?.textContent : node.textContent)
+          return (
+            label &&
+            (node.tagName === 'SELECT' ? '选择:' : isField ? '填写:' : '点击:') +
+              label.replace(/\s+/g, ' ').trim().slice(0, 32)
+          )
         })
         .filter(Boolean),
     )
@@ -588,9 +672,11 @@ async function verify(files) {
       }
     } else if (files.smoke) {
       const [path, expected] = files.smoke
-      const actions = path.split('>').map((part) => part.trim())
-      if (actions.some((part) => !part || part.length > 40)) throw Error('验收路径无效')
-      const click = actions[0]
+      const actions = parseActions(path)
+      if (!actions) throw Error('验收路径无效')
+      if (files.smoke[2] === 'form-entry' && (await formReady(frame, actions))) actions.shift()
+      const click = actions[0].name
+      const executed = []
       const heading =
         files.smoke[2] === 'heading'
           ? frame.getByRole('heading', { name: expected, level: 1, exact: true })
@@ -599,7 +685,11 @@ async function verify(files) {
       const trigger = heading
         ? frame.getByRole('button', { name: click, exact: true })
         : await control(frame, click)
-      if (!(await trigger.isVisible()) && /^(去结算|确认订单|立即结算)$/.test(click)) {
+      if (
+        actions[0].kind === '点击' &&
+        !(await trigger.isVisible()) &&
+        /^(去结算|确认订单|立即结算)$/.test(click)
+      ) {
         // A checkout action needs a populated cart. Only interact with the isolated demo.
         const product = frame
           .locator(
@@ -623,30 +713,30 @@ async function verify(files) {
       let sample
       if (baseline && actions.length === 1) throw Error('验收结果在操作前已存在，请使用操作后新增的状态')
       for (const [i, action] of actions.entries()) {
-        const fill = /^填写:([^=]+)=([^=]+)$/.exec(action)
         try {
-          if (fill) {
-            const selected = await fillControl(frame, fill[1].trim(), fill[2].trim())
+          if (action.kind !== '点击') {
+            const selected = await fillControl(frame, action)
             if (selected && !sample) sample = selected
           } else {
-            const target = i === 0 ? trigger : await control(frame, action)
+            const target = i === 0 ? trigger : await control(frame, action.name)
             if (!heading && i === actions.length - 1 && i > 0) {
               if (await completeTitle(target, sample)) compiled.completedTitle = true
+              if (files.autoRepair && actions.some((a) => a.kind !== '点击')) {
+                for (const extra of await missingNumbers(target, actions)) {
+                  await fillControl(frame, extra)
+                  executed.push(extra.text)
+                }
+              }
               baseline = Math.max(baseline, await exactResult.count())
             }
             await target.click({ timeout: 2000 })
           }
+          executed.push(action.text)
         } catch {
-          throw Error(
-            '未能操作 ' +
-              (fill ? fill[1] : action) +
-              '（第 ' +
-              (i + 1) +
-              ' 步）' +
-              (await controlsHint(frame)),
-          )
+          throw Error('未能操作 ' + action.name + '（第 ' + (i + 1) + ' 步）' + (await controlsHint(frame)))
         }
       }
+      if (executed.join('>') !== path) compiled.executedPath = executed.join('>')
       if (!heading && actions.length === 1) await finishLegacyForm(frame, click, expected)
       const outcome =
         heading ??

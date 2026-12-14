@@ -12,6 +12,7 @@
 !package*.json
 !Dockerfile.verify
 !frame-html.mjs
+!acceptance.mjs
 !engine.mjs
 !check.mjs
 !verify.mjs

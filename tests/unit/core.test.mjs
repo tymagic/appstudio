@@ -6,6 +6,7 @@ import { inspect, guardInput } from '../../queue.mjs'
 import { validateFiles } from '../../check.mjs'
 import {
   restoreCheck,
+  beforeRepeatedEntry,
   patchFiles,
   requestData,
   validatePlan,
@@ -188,4 +189,31 @@ test('续修保留验收结果中的分隔符并优先读取结构化路径', ()
   assert.deepEqual(restoreCheck(log), ['保存', '作品 · 网络传播'])
   log[0].check = ['查看', '详情', 'heading']
   assert.deepEqual(restoreCheck(log), log[0].check)
+})
+
+import { parseActions, mayStartInForm } from '../../acceptance.mjs'
+test('选择和填写共享协议，末步须点击，不得忽略指定操作', () => {
+  const check = ['新建表单>选择：类别＝示例>点击:保存', '已保存']
+  assert.equal(parseActions(check[0])[1].value, '示例')
+  for (const invalid of ['选择:类型=示例', '选择:名称>保存', '填写:=值>保存', '点击:', 'a>>b'])
+    assert.equal(parseActions(invalid), null)
+  assert.ok(mayStartInForm(check, '表单', {}))
+  assert.ok(!mayStartInForm(check, '提供新建表单', {}))
+  assert.ok(!mayStartInForm(check, '', { 'App.tsx': '<button>新建表单</button>' }))
+  assert.ok(!mayStartInForm(['同意授权>填写:姓名=小陈>保存', '成功'], '', {}))
+})
+test('重复定位失败的旧任务仅恢复本轮同一路径的入口修复前快照', () => {
+  const check = ['新建估算>填写:工时=1>保存', '成功']
+  const status = '构建失败 · 未能操作 新建估算（第 1 步） · 可见控件 点击:保存'
+  const log = [
+    { text: '估算', check },
+    { file: 'App.tsx', code: 'original' },
+    { file: 'style.css', code: 'css' },
+    { role: '验证', smoke: check },
+    { role: '修复', text: status },
+    { role: '修复', file: 'App.tsx', code: 'invalid' },
+  ]
+  assert.equal(beforeRepeatedEntry(log, status, check)['App.tsx'], 'original')
+  assert.equal(beforeRepeatedEntry(log, status, ['新建估算>填写:工时=2>保存', '成功']), undefined)
+  assert.equal(beforeRepeatedEntry(log, '其他故障', check), undefined)
 })
