@@ -33,9 +33,9 @@ function logo(p) {
     '<svg viewBox="0 0 40 40" width="35" height="35"><path d="M20 12V4" stroke="#26231b" stroke-width="2"/><circle cx="20" cy="4" r="3" fill="#ffb101"/><rect x="2" y="10" width="36" height="26" rx="10" fill="#ffd34e" stroke="#e4a71f"/><rect x="7" y="16" width="26" height="13" rx="6" fill="#282823"/><path d="M14 21v3m12-3v3" stroke="white" stroke-width="3" stroke-linecap="round"/></svg> App Studio'
 }
 function header() {
-  if (!$('.demoExpiry') && Date.now() < Date.parse('2026-12-16T23:39:33+08:00')) {
-    const footer = el(document.body, 'footer', '出于成本考虑，', null, 'demoExpiry')
-    el(footer, 'strong', '服务器仍将于 2026 年 12 月 16 日 23:39 自动销毁')
+  if (!$('.demoExpiry') && Date.now() < Date.parse('2026-12-18T23:39:33+08:00')) {
+    const footer = el(document.body, 'footer', '出于成本考虑，DEMO', null, 'demoExpiry')
+    el(footer, 'strong', '服务器仍将于 2026 年 12 月 18 日 23:39 自动销毁')
     footer.append('（北京时间）。请提前备份项目。')
   }
   main.replaceChildren()
@@ -103,6 +103,45 @@ async function inspiration(input) {
     input.addEventListener('input', update)
     update()
   } catch {}
+}
+// 只有明确点击主操作才提交。关闭、Esc 和返回编辑都保留原始需求。
+function confirmGeneration(job, scope) {
+  const dialog = el(document.body, 'dialog', undefined, null, 'generationDialog')
+  dialog.setAttribute('aria-labelledby', 'generationTitle')
+  dialog.setAttribute('aria-describedby', 'generationRequest')
+  const top = el(dialog, 'div', undefined, null, 'generationTop')
+  const mark = el(top, 'span')
+  mark.innerHTML =
+    '<svg aria-hidden="true" width="26" height="26" viewBox="0 0 28 28" stroke="#362908" stroke-width="1.6" stroke-linejoin="round"><path fill="#ffca37" d="M11 5Q12 14 21 15Q12 16 11 25Q10 16 1 15Q10 14 11 5Z"/><path fill="#fff" d="M21 1Q22 6 27 7Q22 8 21 13Q20 8 15 7Q20 6 21 1Z"/></svg>'
+  const heading = el(top, 'div')
+  el(heading, 'h2', job.pid ? '确认修改' : '确认创建').id = 'generationTitle'
+  el(heading, 'small', job.model || MODEL_LABEL)
+  const close = btn(top, '×', () => dialog.close())
+  close.setAttribute('aria-label', '关闭')
+  const request = el(dialog, 'div', undefined, null, 'generationRequest')
+  el(
+    request,
+    'small',
+    scope ? '修改范围 · ' + scope : job.pid ? '当前项目 · 修改需求' : job.seed ? '基于模板创建' : '创建需求',
+  )
+  el(request, 'div', job.prompt).id = 'generationRequest'
+  if (job.max && hy) {
+    const notice = el(dialog, 'p')
+    notice.innerHTML =
+      '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg>'
+    el(notice, 'span', '需求和已有源码将提交至腾讯云，模型调用可能产生费用。请勿包含敏感信息。')
+  }
+  const actions = el(dialog, 'div', undefined, null, 'generationActions')
+  btn(actions, '返回编辑', () => dialog.close()).autofocus = true
+  btn(actions, job.pid ? '确认修改' : '开始生成', () => dialog.close('submit'), 'primary')
+  dialog.onkeydown = (e) => e.stopPropagation()
+  return new Promise((resolve) => {
+    dialog.onclose = () => {
+      dialog.remove()
+      resolve(dialog.returnValue === 'submit')
+    }
+    dialog.showModal()
+  })
 }
 function composer(p, compact) {
   const form = el(p, 'div', undefined, null, 'composer'),
@@ -214,18 +253,11 @@ function composer(p, compact) {
     if (
       (target || job.max) &&
       !job.questions?.length &&
-      !confirm(
-        (job.max && hy
-          ? '调用 DeepSeek 可能产生费用。需求和已有源码将提交腾讯云，请勿输入敏感信息。\n'
-          : '') +
-          '修改范围：' +
-          (names[target] || target || '当前项目') +
-          '\n' +
-          job.prompt +
-          '\n确认执行？',
-      )
-    )
+      !(await confirmGeneration(job, names[target] || target))
+    ) {
+      input.focus()
       return
+    }
     q = null
     input.disabled = true
     try {
@@ -2129,7 +2161,7 @@ async function marketplace(wrap) {
   }
   async function use(t, prompt = t.prompt) {
     const q = await api('prepare', { prompt, seed: t.id })
-    if (q.max && !confirm('将再次调用模型，确认继续？')) return
+    if (q.max && !(await confirmGeneration(q))) return
     await stream(q)
   }
   async function preview(t) {

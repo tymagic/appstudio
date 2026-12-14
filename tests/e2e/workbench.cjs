@@ -57,7 +57,10 @@ const service = require('child_process').spawn(
   }
   const send = async (t) => {
     await p.locator('#prompt').fill(t)
+    const response = p.waitForResponse((r) => r.url().endsWith('/api/prepare'))
     await p.locator('#send').click()
+    const job = await (await response).json()
+    if (job.max || job.target) await p.locator('.generationDialog .primary').click()
   }
   const shot = async (name) => {
     if (process.env.SHOTS)
@@ -87,12 +90,19 @@ const service = require('child_process').spawn(
   await p.locator('#prompt').fill(prompt)
   await text('已通过安全检测').waitFor()
   assert.doesNotMatch(await p.locator('.composer').innerText(), /¥|预估|预计/)
-  p.removeAllListeners('dialog')
-  p.once('dialog', (d) => d.dismiss())
-  const dialog = p.waitForEvent('dialog')
-  await p.locator('#send').click()
-  assert.doesNotMatch((await dialog).message(), /¥|预估|预计/)
-  p.on('dialog', (d) => d.accept())
+  const modal = p.getByRole('dialog', { name: '确认创建' })
+  for (const width of [375, 1360]) {
+    await p.setViewportSize({ width, height: 780 })
+    await p.locator('#send').click()
+    await modal.waitFor()
+    assert.doesNotMatch(await modal.innerText(), /¥|预估|预计/)
+    assert.equal(await modal.locator('#generationRequest').textContent(), prompt)
+    assert(await modal.evaluate((n) => n.scrollWidth <= n.clientWidth))
+    if (width === 375) await p.keyboard.press('Escape')
+    else await modal.getByText('返回编辑').click()
+    await modal.waitFor({ state: 'detached' })
+    assert.equal(await p.locator('#prompt').inputValue(), prompt)
+  }
   await p.unroute('**/api/prepare')
   await p.locator('#prompt').fill('')
   await click('PC 网页')
@@ -126,6 +136,20 @@ const service = require('child_process').spawn(
   }
   await p.setViewportSize({ width: 1360, height: 900 })
   console.log('PASS equal split and phone toggle across six widths')
+  await p.setViewportSize({ width: 375, height: 680 })
+  const footerBelowTask = await p.evaluate(() => {
+    const log = document.createElement('div')
+    log.innerText = '正在生成应用…\n'.repeat(80)
+    document.querySelector('#chat').append(log)
+    const footer = document.querySelector('.demoExpiry')
+    const bottom = (n) => document.querySelector(n).getBoundingClientRect().bottom
+    const ok =
+      !footer || footer.getBoundingClientRect().top >= Math.max(bottom('#chat'), bottom('.panes .composer'))
+    log.remove()
+    return ok
+  })
+  assert(footerBelowTask)
+  await p.setViewportSize({ width: 1360, height: 900 })
   p.removeAllListeners('dialog')
   p.on('dialog', (d) => d.accept(d.defaultValue()))
   await click('发布到模板广场')

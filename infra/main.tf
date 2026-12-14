@@ -77,14 +77,22 @@ resource "terraform_data" "expires" {
     ignore_changes = [input]
   }
 }
+# Only extend explicitly approved deadlines. New instances keep the 72-hour default.
+variable "expiry_extensions" {
+  type    = map(string)
+  default = {}
+}
+locals {
+  expiry_utc = timeadd(terraform_data.expires.output, lookup(var.expiry_extensions, terraform_data.expires.output, "0h"))
+}
 resource "tencentcloud_cvm_action_timer" "expiry" {
   instance_id = tencentcloud_instance.studio.id
   action_timer {
     timer_action = "TerminateInstances"
-    action_time  = terraform_data.expires.output
+    action_time  = local.expiry_utc
   }
 }
-output "expiry_utc" { value = terraform_data.expires.output }
+output "expiry_utc" { value = local.expiry_utc }
 resource "terraform_data" "release" {
   depends_on = [tencentcloud_cvm_action_timer.expiry]
 
