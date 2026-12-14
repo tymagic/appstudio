@@ -37,13 +37,13 @@ jobs:
       - name: Check committed runtime bundles
         run: git diff --exit-code --stat -- dist/
       - name: Check isolated compilation and browser launch
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}\playwright
         run: |
-          $browser = @(
-            "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
-            "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
-            "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
-          ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-          if (!$browser) { throw "No supported browser found" }
+          node node_modules/playwright-core/cli.js install chromium --only-shell
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $browser = Get-ChildItem "$env:PLAYWRIGHT_BROWSERS_PATH" -Filter chrome-headless-shell.exe -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          if (!$browser) { throw "Playwright Chromium installation missing" }
           $env:EDGE_PATH = $browser
           "EDGE_PATH=$browser" >> $env:GITHUB_ENV
           node --input-type=module -e "import {buildApp} from './check.mjs'; await buildApp({'App.tsx':'function App(){return <button>Demo</button>}', 'style.css':'body{color:red}'})"
