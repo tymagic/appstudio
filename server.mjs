@@ -1390,12 +1390,7 @@ function listen(pub) {
           return send(commitSource(p, encode(files), '手动保存'))
         }
         if (op === 'publish' || op === 'offline') {
-          if (
-            op === 'publish' &&
-            !p.published &&
-            get('SELECT count(*) n FROM projects WHERE owner=? AND published IS NOT NULL', owner).n >= 3
-          )
-            return fail('最多同时发布 3 个产品，请先下线一个', 429)
+          // 发布复用项目快照，不另设在线数量配额。保留会话归属、版本、草稿和存储检查。
           if (op === 'publish') {
             check(!p.draft, '请先验证草稿')
             if (!sourceApp(JSON.parse(p.source))) verifier(JSON.parse(p.source))

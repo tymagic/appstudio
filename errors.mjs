@@ -86,6 +86,13 @@ export const catalog = [
     'engine.mjs / queue.mjs · 沙箱策略',
   ],
   [
+    'SITE_002',
+    /项目尚未生成|发布版本已改变/,
+    '请刷新项目，确认已有可发布版本后再试',
+    'Refresh the project and check that a version is ready to publish.',
+    'server.mjs · 发布版本与构建状态',
+  ],
+  [
     'SITE_001',
     /未发布|已下线/,
     '链接已下线，请重新发布',

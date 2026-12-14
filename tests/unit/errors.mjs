@@ -39,6 +39,9 @@ for (const [msg, code] of [
   ['无权限', 'AUTH_001'],
   ['队列已满', 'QUEUE_001'],
   ['选区版本已变化', 'SCOPE_001'],
+  ['项目尚未生成', 'SITE_002'],
+  ['发布版本已改变', 'SITE_002'],
+  ['存储额度不足，原版本仍可用', 'DATA_001'],
   ['unknown', 'SYS_001'],
 ]) {
   const zh = failure(msg, 'zh-CN'),

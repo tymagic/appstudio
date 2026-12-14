@@ -354,6 +354,7 @@ SOURCE_001 | 工程文件不完整或超出限制，请重试生成 | Incomplete
 PLAN_002 | 规划或验收步骤仍不完整，请查看诊断后重试。 | Plan or acceptance steps incomplete. Check diagnostics and retry. | engine.mjs · validatePlan
 AUTH_001 | 请用原浏览器和工作台地址打开项目 | Open the project in the original browser at the studio address. | server.mjs · Cookie、Origin、项目归属
 SAFE_001 | 请移除不支持的操作或依赖 | Remove unsupported operations or dependencies. | engine.mjs / queue.mjs · 沙箱策略
+SITE_002 | 请刷新项目，确认已有可发布版本后再试 | Refresh the project and check that a version is ready to publish. | server.mjs · 发布版本与构建状态
 SITE_001 | 链接已下线，请重新发布 | This site is offline. Publish it again. | server.mjs · published 快照
 QUEUE_001 | 队列已满，请稍后再试 | Queue full. Try again later. | queue.mjs · 项目、会话、全站待办数
 QUEUE_002 | 任务状态已变化，请刷新 | Task state changed. Refresh the project. | queue.mjs · agent_tasks 状态

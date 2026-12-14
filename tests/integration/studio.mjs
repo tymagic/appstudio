@@ -148,21 +148,27 @@ try {
   console.log('PASS stop, outstanding cost guard, free path')
   await post('draft', { ...free, rev: 1, draft: '中'.repeat(6000) }, 413)
   await post('draft', { ...free, rev: 1, draft: '超'.repeat(17000) }, 413)
+  const links = []
   let first
   for (let i = 0; i < 6; i++) {
     const t = await post('create', await post('quote', { prompt: '做一个报价工具' }), 202)
     const item = await done(t)
     if (i === 0) first = t
-    if (i < 4) await post('publish', { ...t, rev: item.rev }, i === 3 ? 429 : 200)
+    const release = await post('publish', { ...t, rev: item.rev })
+    links.push(release.url)
+    if (i === 3) assert.equal((await post('publish', { ...t, rev: release.rev })).url, release.url)
   }
   assert.equal((await post('list', {})).length, 10)
   const eleventh = await post('create', await post('quote', { prompt: '任务清单' }), 202)
   await done(eleventh)
   assert.equal((await post('list', { summary: true })).length, 11)
+  for (const url of links) assert.equal((await fetch(url)).status, 200)
   await post('offline', { ...first, rev: 2 })
+  assert.equal((await fetch(links[0])).status, 410)
+  assert.equal((await fetch(links[3])).status, 200)
   await post('publish', { ...free, rev: 1 })
-  assert.equal((await post('list', {})).filter((x) => x.live).length, 3)
-  console.log('PASS byte limits, project ceiling, concurrent publication quota and recovery')
+  assert.equal((await post('list', {})).filter((x) => x.live).length, 6)
+  console.log('PASS byte limits, project ceiling, six live sites, stable republish URLs and isolated offline')
 } finally {
   server.kill()
   mock.closeAllConnections()
