@@ -1064,6 +1064,7 @@ td button {
   background: #dcf5ea;
   color: #137251;
 }
+.timeline.review summary:before,
 .waitingAnswer summary:before {
   content: '?';
   color: #875800;

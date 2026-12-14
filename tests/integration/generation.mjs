@@ -1,7 +1,7 @@
 // 注入确定性模型输出，实际执行编译和浏览器检查，避免仅断言模型文本。
 import assert from 'node:assert/strict'
 import { validatePlan, normalizeStep, engineer, requestData } from '../../engine.mjs'
-import { buildApp } from '../../check.mjs'
+import { buildApp, buildForDelivery } from '../../check.mjs'
 const files = (s) => ({ 'App.tsx': s, 'style.css': 'button{padding:12px}' })
 for (const src of [
   'fetch("/api")',
@@ -48,16 +48,15 @@ const recovered = await engineer({
     if (extra?.check) review.push(extra.check)
   },
   emit() {},
-  async call(messages, round, send) {
-    assert.equal(round, 1)
-    assert.match(messages[1].content, /可见控件/)
-    assert.match(messages[1].content, /牛奶数量/)
-    send(path)
+  async call() {
+    assert.fail('交互未确认不应触发模型调用')
   },
 })
-assert.deepEqual(review, [[path, '接龙成功']])
+assert.deepEqual(review, [])
+assert.equal(recovered.interactionPending, true)
+assert.equal(recovered.artifact.interactionWarning, undefined)
 assert.deepEqual(recovered.files, signup)
-console.log('PASS multi-step form, legacy replay, missing input, immutable success and path-only repair')
+console.log('PASS strict assertions, delivery with unconfirmed interaction and no model repair')
 let count = 0,
   events = []
 const project = await engineer({
@@ -443,22 +442,146 @@ await assert.rejects(
 )
 await assert.rejects(buildApp(accepted.files, [quotePath, '错误的成功提示', 'form-entry'], true), /未出现/)
 const untouched = { ...accepted.files }
-let tries = 0
-await assert.rejects(
-  engineer({
-    resume: { files: untouched, smoke: [quotePath, quoteResult], prompt: '必须提供新建估算入口' },
-    event() {},
-    emit() {},
-    signal: new AbortController().signal,
-    call: async (_, round, send) => {
-      tries++
-      send(round === 1 ? 'NONE' : JSON.stringify([{ file: 'App.tsx', old: 'min="1"', new: 'min="0"' }]))
-    },
-  }),
-  /未能操作 新建估算/,
-)
-assert.equal(tries, 3)
+const notices = []
+const released = await engineer({
+  resume: { files: untouched, smoke: [quotePath, quoteResult], prompt: '必须提供新建估算入口' },
+  event(role, text, extra) {
+    if (extra?.review) notices.push(text)
+  },
+  emit() {},
+  signal: new AbortController().signal,
+  call: async () => assert.fail('入口不匹配不应修改已构建的应用'),
+})
+assert.equal(released.interactionPending, true)
+assert.match(notices[0], /未能操作 新建估算/)
+assert.ok(released.artifact.js)
 assert.deepEqual(untouched, accepted.files)
+assert.ok(!accepted.interactionPending)
+console.log('PASS form reconciliation and missing required entry delivered with warning')
+// 从首轮增量生成进入同一调度器。跨业务验证多余入口可消解、真实入口一定执行。
+for (const scenario of [
+  {
+    prompt: '制作活动报名页，选择场次并登记人数',
+    check: '进入报名页>选择:时段=下午>填写:人数=3>提交报名|报名已登记',
+    source: `function App(){
+      const [done,setDone]=React.useState(false)
+      return <form onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget); setDone(data.get('slot')==='pm'&&data.get('size')==='3')}}>
+        <label>时段<select name="slot"><option value="am">上午</option><option value="pm">下午</option></select></label>
+        <label>人数<input name="size" type="number" required/></label>
+        <button>提交报名</button>{done&&<strong>报名已登记</strong>}</form>
+    }`,
+    adjusted: true,
+  },
+  {
+    prompt: '库存管理，打开入库表单提交入库数量',
+    check: '打开入库表单>填写:入库量=4>确认入库|库存变为14件',
+    source: `function App(){
+      const [open,setOpen]=React.useState(false)
+      const [count,setCount]=React.useState(10)
+      if(!open)return <button onClick={()=>setOpen(true)}>打开入库表单</button>
+      return <form onSubmit={e=>{e.preventDefault();setCount(count+Number(new FormData(e.currentTarget).get('qty')))}}><label>入库量<input name="qty" required/></label><button>确认入库</button><p>库存变为{count}件</p></form>
+    }`,
+    adjusted: false,
+  },
+]) {
+  const paths = []
+  const result = await engineer({
+    input: requestData(scenario.prompt, null, null),
+    signal: new AbortController().signal,
+    emit() {},
+    event(role, text, extra) {
+      if (extra?.check) paths.push(extra.check)
+    },
+    async call(messages, round, send) {
+      assert.equal(round, 0, '首轮验收应在无模型补丁的情况下通过')
+      const stream = [
+        '演示应用',
+        scenario.prompt,
+        '@@check ' + scenario.check,
+        '@@App.tsx',
+        scenario.source,
+        '@@style.css',
+        'form{display:grid}',
+      ].join('\n')
+      for (let offset = 0; offset < stream.length; offset += 17) send(stream.slice(offset, offset + 17))
+    },
+  })
+  assert.ok(!result.interactionPending)
+  assert.equal(result.files['App.tsx'], scenario.source)
+  assert.equal(paths.length, Number(scenario.adjusted))
+  if (scenario.adjusted)
+    assert.deepEqual(paths[0], scenario.check.slice(scenario.check.indexOf('>') + 1).split('|'))
+}
+console.log('PASS first-generation event registration and inventory with real navigation')
+
+// 重名控件禁止猜测；已有说明包含成功文案时，空操作仍不能通过验收。
+await assert.rejects(
+  buildApp(
+    files(
+      'function App(){return <form><label>组别<select><option>A</option></select></label><select aria-label="组别"><option>A</option></select><button>提交</button></form>}',
+    ),
+    ['选择:组别=A>提交', '已提交'],
+  ),
+  /未能操作 组别/,
+)
+await assert.rejects(
+  buildApp(files('function App(){return <div><p>操作后将显示已归档</p><button>归档</button></div>}'), [
+    '归档',
+    '已归档',
+  ]),
+  /操作后未出现/,
+)
+console.log('PASS ambiguous fields and pre-existing help text cannot satisfy acceptance')
+
+// 使用完整首轮响应验证豁免边界。硬失败由严格检查器和相同的沙箱验证。
+for (const check of ['未定义入口|已预约', '演示|已预约', '演示']) {
+  const notices = []
+  const app = await engineer({
+    input: requestData('创建一个预约页面', null, null),
+    signal: new AbortController().signal,
+    event(role, text, extra) {
+      if (extra?.review) notices.push(text)
+    },
+    emit() {},
+    async call(messages, round, send) {
+      assert.equal(round, 0, '仅交互验收失败时不消费修复额度')
+      send(
+        [
+          '预约',
+          '预约成功后显示结果',
+          '@@check ' + check,
+          '@@App.tsx',
+          'function App(){return <button>演示</button>}',
+          '@@style.css',
+          'button{color:red}',
+        ].join('\n'),
+      )
+    },
+  })
+  assert.equal(app.interactionPending, true)
+  assert.ok(app.artifact.js)
+  assert.equal(notices.length, 1)
+  assert.doesNotMatch(JSON.stringify(app), /可见控件|未能操作|操作后未出现/)
+}
+await assert.rejects(
+  buildForDelivery(
+    files('function App(){return <button onClick={()=>{throw Error("未能操作")}}>执行</button>}'),
+    ['执行', '已完成'],
+  ),
+  /构建失败 · 未能操作$/,
+)
+await assert.rejects(
+  buildForDelivery(files('function App(){return <div/>}'), ['执行', '已完成']),
+  /App 未渲染|页面为空/,
+)
+await assert.rejects(
+  buildForDelivery(files('function App(){return <div>{undeclaredSymbol}</div>}'), ['执行', '已完成']),
+  /TS2304/,
+)
+await assert.rejects(
+  buildForDelivery(files('function App(){fetch("/api");return <div>加载</div>}'), ['执行', '已完成']),
+  /构建失败/,
+)
 console.log(
-  'PASS reconcile redundant entry, select exact option, keep required fields, rollback ineffective patch',
+  'PASS interaction warnings never mask runtime exceptions, blank pages, type errors or safety failures',
 )

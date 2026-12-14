@@ -1,4 +1,5 @@
 // 同一项目串行执行。排队期间版本或授权可能变化，调度时必须复核。
+import { delivered } from './agents.mjs'
 import { failure } from './errors.mjs'
 import { statSync } from 'node:fs'
 const rules = [
@@ -467,7 +468,7 @@ export function scheduler({
   // 进程重启时核对运行记录，避免把已经交付的任务再次提交给模型。
   function reconcile(t) {
     const result = get('SELECT status FROM runs WHERE id=?', t.runid)
-    if (result?.status === '验证通过') finish(t, 'done')
+    if (delivered(result?.status)) finish(t, 'done')
     else if (!result) run("UPDATE agent_tasks SET status='queued' WHERE tid=?", t.tid)
     else if (result.status === '混元请求失败 429' && !JSON.parse(t.body).repairTrace && t.retries < 2) {
       run(

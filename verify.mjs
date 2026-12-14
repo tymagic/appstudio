@@ -483,10 +483,19 @@ async function control(frame, name) {
 // 仅匹配可见且唯一的控件。旧协议允许通过“填写”选择下拉选项。
 async function fieldFor(scope, label) {
   const visible = scope.locator('input:visible,textarea:visible,select:visible')
-  const exact = scope.getByLabel(label, { exact: true }).and(visible)
+  // 包裹 select 的 label 可能拼入所有选项文字。按浏览器可访问名称合并候选，重复字段仍须报错。
+  const labelled = (name) => {
+    const match = { name, exact: true }
+    return scope
+      .getByLabel(name, { exact: true })
+      .or(scope.getByRole('combobox', match))
+      .or(scope.getByRole('listbox', match))
+      .and(visible)
+  }
+  const exact = labelled(label)
   if (await exact.count()) return exact
   const escaped = label.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')
-  return scope.getByLabel(new RegExp('^' + escaped + '(?:\\s|\\*|必填|$)')).and(visible)
+  return labelled(new RegExp('^' + escaped + '(?:\\s|\\*|必填|$)'))
 }
 async function fillControl(frame, action) {
   const { name, value, kind } = action
@@ -623,6 +632,103 @@ async function controlsHint(frame) {
   return names.length ? ' · 可见控件 ' + names.join('、').slice(0, 350) : ''
 }
 
+// 交互诊断与构建错误分开传递，避免依据应用生成的报错文案放行。
+class InteractionMismatch extends Error {}
+async function checkInteraction(frame, files, compiled) {
+  if (files.smoke) {
+    const [path, expected] = files.smoke
+    const actions = parseActions(path)
+    if (!actions) throw new InteractionMismatch('验收路径无效')
+    if (files.smoke[2] === 'form-entry' && (await formReady(frame, actions))) actions.shift()
+    const click = actions[0].name
+    const executed = []
+    const heading =
+      files.smoke[2] === 'heading'
+        ? frame.getByRole('heading', { name: expected, level: 1, exact: true })
+        : null
+    if (heading && (await heading.first().isVisible()))
+      throw new InteractionMismatch('目标标题在导航前已存在')
+    const trigger = heading
+      ? frame.getByRole('button', { name: click, exact: true })
+      : await control(frame, click)
+    if (
+      actions[0].kind === '点击' &&
+      !(await trigger.isVisible()) &&
+      /^(去结算|确认订单|立即结算)$/.test(click)
+    ) {
+      // A checkout action needs a populated cart. Only interact with the isolated demo.
+      const product = frame
+        .locator(
+          'button.productCard,button.product-card,[data-product-id],button:has-text("选规格"),button:has-text("选购")',
+        )
+        .first()
+      if (await product.isVisible()) await product.click({ timeout: 1600 })
+      const add = frame.getByRole('button', { name: /加入购物|加购|^加入\s*[·¥]|放入购物/ }).first()
+      await add.click({ timeout: 1700 }).catch(() => {
+        throw new InteractionMismatch('未能完成商品加购')
+      })
+      if (!(await trigger.isVisible())) {
+        const cart = frame.getByRole('button', { name: /购物袋|购物车/ }).first()
+        await cart.click({ timeout: 1500 }).catch(() => {
+          throw new InteractionMismatch('未能打开购物车')
+        })
+      }
+    }
+    // 前后使用同一组可见候选。否则包含成功文案的常驻说明也会被当作新增结果。
+    const outcome = (
+      heading ??
+      (/^(订单确认|确认订单)$/.test(expected)
+        ? frame.getByText(/^(确认订单|订单确认)$/)
+        : frame.getByText(expected))
+    ).filter({ visible: true })
+    let baseline = await outcome.count()
+    let sample
+    if (
+      baseline &&
+      actions.length === 1 &&
+      (await frame.getByText(expected, { exact: true }).filter({ visible: true }).count())
+    )
+      throw new InteractionMismatch('验收结果在操作前已存在，请使用操作后新增的状态')
+    for (const [i, action] of actions.entries()) {
+      try {
+        if (action.kind !== '点击') {
+          const selected = await fillControl(frame, action)
+          if (selected && !sample) sample = selected
+        } else {
+          const target = i === 0 ? trigger : await control(frame, action.name)
+          if (!heading && i === actions.length - 1 && i > 0) {
+            if (await completeTitle(target, sample)) compiled.completedTitle = true
+            if (files.autoRepair && actions.some((a) => a.kind !== '点击')) {
+              for (const extra of await missingNumbers(target, actions)) {
+                await fillControl(frame, extra)
+                executed.push(extra.text)
+              }
+            }
+            baseline = await outcome.count()
+          }
+          await target.click({ timeout: 2000 })
+        }
+        executed.push(action.text)
+      } catch {
+        throw new InteractionMismatch(
+          '未能操作 ' + action.name + '（第 ' + (i + 1) + ' 步）' + (await controlsHint(frame)),
+        )
+      }
+    }
+    if (executed.join('>') !== path) compiled.executedPath = executed.join('>')
+    if (!heading && actions.length === 1) await finishLegacyForm(frame, click, expected)
+    await outcome
+      .nth(baseline)
+      .waitFor({ timeout: 2400 })
+      .catch(async () => {
+        throw new InteractionMismatch('操作后未出现 ' + expected + (await controlsHint(frame)))
+      })
+  } else {
+    const b = frame.getByRole('button').first()
+    if ((await b.count()) && (await b.isEnabled())) await b.click({ timeout: 1800 })
+  }
+}
+
 async function verify(files) {
   const compiled = compile(files)
   if (compiled.typeFixes) return compiled
@@ -670,88 +776,17 @@ async function verify(files) {
         if (action === 'see') await el.waitFor({ timeout: 1900 })
         else await el.click({ timeout: 1900 })
       }
-    } else if (files.smoke) {
-      const [path, expected] = files.smoke
-      const actions = parseActions(path)
-      if (!actions) throw Error('验收路径无效')
-      if (files.smoke[2] === 'form-entry' && (await formReady(frame, actions))) actions.shift()
-      const click = actions[0].name
-      const executed = []
-      const heading =
-        files.smoke[2] === 'heading'
-          ? frame.getByRole('heading', { name: expected, level: 1, exact: true })
-          : null
-      if (heading && (await heading.first().isVisible())) throw Error('目标标题在导航前已存在')
-      const trigger = heading
-        ? frame.getByRole('button', { name: click, exact: true })
-        : await control(frame, click)
-      if (
-        actions[0].kind === '点击' &&
-        !(await trigger.isVisible()) &&
-        /^(去结算|确认订单|立即结算)$/.test(click)
-      ) {
-        // A checkout action needs a populated cart. Only interact with the isolated demo.
-        const product = frame
-          .locator(
-            'button.productCard,button.product-card,[data-product-id],button:has-text("选规格"),button:has-text("选购")',
-          )
-          .first()
-        if (await product.isVisible()) await product.click({ timeout: 1600 })
-        const add = frame.getByRole('button', { name: /加入购物|加购|^加入\s*[·¥]|放入购物/ }).first()
-        await add.click({ timeout: 1700 }).catch(() => {
-          throw Error('未能完成商品加购')
-        })
-        if (!(await trigger.isVisible())) {
-          const cart = frame.getByRole('button', { name: /购物袋|购物车/ }).first()
-          await cart.click({ timeout: 1500 }).catch(() => {
-            throw Error('未能打开购物车')
-          })
-        }
-      }
-      const exactResult = frame.getByText(expected, { exact: true }).filter({ visible: true })
-      let baseline = heading ? 0 : await exactResult.count()
-      let sample
-      if (baseline && actions.length === 1) throw Error('验收结果在操作前已存在，请使用操作后新增的状态')
-      for (const [i, action] of actions.entries()) {
-        try {
-          if (action.kind !== '点击') {
-            const selected = await fillControl(frame, action)
-            if (selected && !sample) sample = selected
-          } else {
-            const target = i === 0 ? trigger : await control(frame, action.name)
-            if (!heading && i === actions.length - 1 && i > 0) {
-              if (await completeTitle(target, sample)) compiled.completedTitle = true
-              if (files.autoRepair && actions.some((a) => a.kind !== '点击')) {
-                for (const extra of await missingNumbers(target, actions)) {
-                  await fillControl(frame, extra)
-                  executed.push(extra.text)
-                }
-              }
-              baseline = Math.max(baseline, await exactResult.count())
-            }
-            await target.click({ timeout: 2000 })
-          }
-          executed.push(action.text)
-        } catch {
-          throw Error('未能操作 ' + action.name + '（第 ' + (i + 1) + ' 步）' + (await controlsHint(frame)))
-        }
-      }
-      if (executed.join('>') !== path) compiled.executedPath = executed.join('>')
-      if (!heading && actions.length === 1) await finishLegacyForm(frame, click, expected)
-      const outcome =
-        heading ??
-        (/^(订单确认|确认订单)$/.test(expected)
-          ? frame.getByText(/^(确认订单|订单确认)$/)
-          : frame.getByText(expected))
-      // 预览区可已有同名文字，提交后必须出现额外的可见匹配项。
-      await (baseline ? exactResult.nth(baseline) : outcome.first())
-        .waitFor({ timeout: 2400 })
-        .catch(async () => {
-          throw Error('操作后未出现 ' + expected + (await controlsHint(frame)))
-        })
     } else {
-      const b = frame.getByRole('button').first()
-      if ((await b.count()) && (await b.isEnabled())) await b.click({ timeout: 1800 })
+      try {
+        await checkInteraction(frame, files, compiled)
+      } catch (err) {
+        // 只豁免自动操作或断言不匹配。页面异常、空白输出以及验证器故障仍然阻断交付。
+        if (err instanceof InteractionMismatch) compiled.interactionWarning = err.message.slice(0, 500)
+        else if (err.name === 'TimeoutError') compiled.interactionWarning = '等待页面控件超时'
+        else if (/strict mode violation/.test(err.message))
+          compiled.interactionWarning = '无法唯一定位页面控件'
+        else throw err
+      }
     }
     await page.waitForTimeout(200)
     if (errors.length) throw Error(errors[0])

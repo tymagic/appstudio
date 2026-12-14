@@ -3,7 +3,7 @@ import { quotaReader } from './quota.mjs'
 import { failure } from './errors.mjs'
 import { scheduler, assertScope, inspect, guardInput } from './queue.mjs'
 import { setTimeout as waitForProbe } from 'node:timers/promises'
-import { buildApp, validateFiles } from './check.mjs'
+import { buildForDelivery, validateFiles } from './check.mjs'
 import {
   engineer,
   beforeRepeatedEntry,
@@ -19,7 +19,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createHmac, createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { isIPv4 } from 'node:net'
-import { MAX_REPAIRS, verifier, encode } from './agents.mjs'
+import { MAX_REPAIRS, verifier, encode, delivered, REVIEW_STATUS } from './agents.mjs'
 const e = process.env,
   port = Number(e.PORT || 3000),
   publicPort = Number(e.PUBLIC_PORT || 4000),
@@ -110,6 +110,13 @@ db.exec(`CREATE TABLE IF NOT EXISTS versions(
 INSERT INTO versions(pid,num,saved,kind,source)
  SELECT id,1,updated,'已有版本',source FROM projects p
  WHERE source IS NOT NULL AND NOT EXISTS(SELECT 1 FROM versions v WHERE v.pid=p.id);`)
+// 手动保存和模板脱敏后只重建，不自动改写用户源码。未复验原路径时沿用待确认标记。
+async function rebuildSource({ header, files, interactionPending }) {
+  const artifact = await buildForDelivery(files, null, undefined, { autoRepair: false })
+  const pending = interactionPending || artifact.interactionWarning
+  delete artifact.interactionWarning
+  return { header, files, artifact, ...(pending ? { interactionPending: true } : {}) }
+}
 function snapshot(pid, kind) {
   const num = get('SELECT coalesce(max(num),0)+1 AS n FROM versions WHERE pid=?', pid).n
   run('INSERT INTO versions SELECT id,?,updated,?,source FROM projects WHERE id=?', num, kind, pid)
@@ -273,7 +280,7 @@ function repairPack(owner, p, trace, continuing = false) {
   check(
     r &&
       trace === r.id.slice(0, 12) &&
-      (continuing ? r.status === '已停止' : !['进行中', '已停止', '验证通过'].includes(r.status)),
+      (continuing ? r.status === '已停止' : !['进行中', '已停止'].includes(r.status) && !delivered(r.status)),
     '版本已更新，请刷新项目',
   )
   const events = JSON.parse(r.log),
@@ -526,7 +533,12 @@ async function generate(
       if (q.seed && !q.max)
         for (const [file, code] of Object.entries(candidate.files))
           event('执行', file, { file, code, before: '' })
-      event('验证', '源码构建与浏览器检查通过')
+      event(
+        '验证',
+        candidate.interactionPending
+          ? '已构建，可预览和发布。请手动确认上述交互。'
+          : '源码构建与浏览器检查通过',
+      )
     }
     cancelled()
     db.exec('BEGIN IMMEDIATE')
@@ -541,8 +553,13 @@ async function generate(
         ).changes,
         '版本冲突，已保留当前版本',
       )
-      snapshot(pid, q.seed && !q.max ? '模板克隆' : '智能体生成')
-      run('UPDATE runs SET status=? WHERE id=?', '验证通过', key)
+      const kind = q.seed && !q.max ? '模板克隆' : '智能体生成'
+      snapshot(pid, kind + (candidate.interactionPending ? ' · 交互待确认' : ''))
+      run(
+        'UPDATE runs SET status=? WHERE id=?',
+        candidate.interactionPending ? REVIEW_STATUS : '验证通过',
+        key,
+      )
       db.exec('COMMIT')
     } catch (err) {
       db.exec('ROLLBACK')
@@ -1156,9 +1173,16 @@ function listen(pub) {
           if (sourceApp(copy)) {
             validateFiles(copy.files)
             if (tooFast('build:' + client, 3) || tooFast('build:global', 12)) return fail('构建过于频繁', 429)
-            copy.artifact = await buildApp(copy.files)
+            Object.assign(copy, await rebuildSource(copy))
           } else verifier(copy)
-          step(3, sourceApp(copy) ? '编译与隔离预览通过' : '组件结构校验通过')
+          step(
+            3,
+            copy.interactionPending
+              ? REVIEW_STATUS
+              : sourceApp(copy)
+                ? '编译与隔离预览通过'
+                : '组件结构校验通过',
+          )
           const source = encode(copy)
           check(fits(source) && usedBytes() + bytes(source) < 256 * 1024 * 1024, '存储额度不足')
           available()
@@ -1239,7 +1263,7 @@ function listen(pub) {
             )
               .reverse()
               .map((r) =>
-                ['进行中', '已停止', '验证通过'].includes(r.status)
+                ['进行中', '已停止'].includes(r.status) || delivered(r.status)
                   ? r
                   : { ...r, failure: localize(r.status) },
               ),
@@ -1338,10 +1362,15 @@ function listen(pub) {
           if (sourceApp(base)) {
             validateFiles(files)
             if (tooFast('build:' + client, 3) || tooFast('build:global', 12)) return fail('构建过于频繁', 429)
-            const artifact = await buildApp(files)
-            const next = encode({ header: base.header, files, artifact })
+            const rebuilt = await rebuildSource({ ...base, files })
+            const next = encode(rebuilt)
             check(fits(next), '源码过大')
-            return send(commitSource(p, next, '手动保存'))
+            const saved = commitSource(
+              p,
+              next,
+              rebuilt.interactionPending ? '手动保存 · 交互待确认' : '手动保存',
+            )
+            return send({ ...saved, interactionPending: rebuilt.interactionPending })
           }
           verifier(files, base, Object.keys(base))
           return send(commitSource(p, encode(files), '手动保存'))

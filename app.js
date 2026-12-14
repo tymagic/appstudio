@@ -1,6 +1,6 @@
 // 工作台只消费服务端确认的任务与版本状态。编辑中的草稿独立保存，不能被进度推送覆盖。
 import { el, btn, render } from './runtime.js'
-import { MAX_REPAIRS, names, encode } from './agents.mjs'
+import { MAX_REPAIRS, names, encode, delivered, REVIEW_STATUS } from './agents.mjs'
 const main = document.querySelector('main'),
   $ = (s) => document.querySelector(s)
 const money = (n) => (n ? '¥' + (n / 1e6).toFixed(5) : '¥0')
@@ -682,7 +682,15 @@ function historyRun(chat, r) {
   const steps = el(chat, 'details', undefined, null, 'timeline')
   const busy = r.status === '进行中'
   steps.classList.add(
-    busy ? 'busy' : r.status === '验证通过' ? 'passed' : r.status === '已停止' ? 'stopped' : 'failed',
+    busy
+      ? 'busy'
+      : r.status === REVIEW_STATUS
+        ? 'review'
+        : r.status === '验证通过'
+          ? 'passed'
+          : r.status === '已停止'
+            ? 'stopped'
+            : 'failed',
   )
   steps.open = expanded.get(r.trace) ?? busy
   steps.addEventListener('click', (e) => {
@@ -701,11 +709,13 @@ function historyRun(chat, r) {
     'summary',
     (busy
       ? phase
-      : r.status === '验证通过'
-        ? '处理完成'
-        : r.status === '已停止'
-          ? '已停止'
-          : '处理遇到问题') +
+      : r.status === REVIEW_STATUS
+        ? '已生成 · 请确认交互'
+        : r.status === '验证通过'
+          ? '处理完成'
+          : r.status === '已停止'
+            ? '已停止'
+            : '处理遇到问题') +
       ' · ' +
       Math.max(0, events.length - 1) +
       ' 步',
@@ -1587,7 +1597,7 @@ async function save() {
     await refresh(state.pid)
     $('#versions').open = true
     $('#versions').scrollTop = 0
-    note('已保存并验证 · V' + result.num)
+    note((result.interactionPending ? '已保存，交互待确认 · V' : '已保存并验证 · V') + result.num)
   } catch (err) {
     note(err.message)
   }
@@ -1721,6 +1731,7 @@ function templateDialog(s) {
 }
 function globalRelease(s) {
   if (dirty || s.draft || saving) return note('请先保存并验证草稿')
+  const pending = JSON.parse(s.source)?.interactionPending
   const d = el(document.body, 'dialog', undefined, null, 'templateDialog world')
   d.setAttribute('aria-label', '全球发布')
   const head = el(d, 'div', undefined, null, 'templateTop')
@@ -1729,13 +1740,14 @@ function globalRelease(s) {
   el(
     d,
     'p',
-    '将 V' +
+    (pending ? '部分交互未通过自动确认，建议先在预览中试用。' : '') +
+      '将 V' +
       s.versions[0].num +
       ' 发布至广州公网源站。任何持链接者都可访问。配置 CDN 后将检查加速域名与源站版本。',
   )
   const flow = el(d, 'ol', undefined, null, 'templateFlow')
   const steps = [
-    '检查已验证版本',
+    '检查构建版本',
     '发布公网快照',
     'EdgeOne CDN 接入与回源',
     '边缘缓存刷新与预热',
@@ -1788,7 +1800,7 @@ function globalRelease(s) {
         const current = await api('get', { pid: s.pid })
         if (current.active || current.rev !== s.rev || current.draft || dirty)
           throw Error('版本变化，请关闭后刷新项目')
-        steps[0]('done', 'V' + s.versions[0].num + ' · 验证通过')
+        steps[0]('done', 'V' + s.versions[0].num + ' · ' + (pending ? REVIEW_STATUS : '已构建'))
         stage = 1
         steps[1]('running', '正在发布…')
         published = await api('publish', { pid: s.pid, rev: s.rev })
@@ -1904,7 +1916,9 @@ function controls(s) {
       note('请先保存验证')
       return
     }
-    if (!confirm(live ? '公开当前已验证版本？任何持链接者都可访问。' : '确认下线？')) return
+    const warning =
+      live && JSON.parse(s.source)?.interactionPending ? '部分交互待确认，建议先在预览中试用。' : ''
+    if (!confirm(live ? warning + '公开当前版本？任何持链接者都可访问。' : '确认下线？')) return
     await api(live ? 'publish' : 'offline', { pid: s.pid, rev: s.rev })
     await refresh(s.pid)
   }
@@ -2018,7 +2032,7 @@ async function refresh(pid) {
           },
           'primary',
         )
-      } else if (!s.active && r === run && !s.queue.continue && r.status !== '验证通过')
+      } else if (!s.active && r === run && !s.queue.continue && !delivered(r.status))
         btn(chat, '重试', () => {
           $('#prompt').value = events[0]?.text || ''
           $('#prompt').oninput()

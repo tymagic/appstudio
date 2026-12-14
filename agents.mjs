@@ -1,5 +1,9 @@
 // 校验旧版结构化工程，供历史项目预览与迁移使用。新建工程的源码生成逻辑在 engine.mjs。
 export const MAX_REPAIRS = 20
+
+// 待人工确认的交互也有可交付版本，队列、任务接口和工作台必须共用终态判断。
+export const REVIEW_STATUS = '构建成功，交互待确认'
+export const delivered = (status) => status === '验证通过' || status === REVIEW_STATUS
 export const data = {
   gallery: {
     title: '光影之间',

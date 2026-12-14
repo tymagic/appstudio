@@ -15,9 +15,17 @@ export function validateFiles(files) {
   )
     throw Error('工程文件错误')
 }
+// 离线回归和预制模板仍使用严格断言，线上生成只把交互偏差带回工作台。
 export function buildApp(files, smoke = null, autoRepair = false, steps = null, onCorrection) {
   validateFiles(files)
-  return runChecks({ ...files }, smoke, autoRepair, steps, onCorrection)
+  return runChecks({ ...files }, smoke, autoRepair, steps, onCorrection).then((artifact) => {
+    if (artifact.interactionWarning) throw Error('构建失败 · ' + artifact.interactionWarning)
+    return artifact
+  })
+}
+export function buildForDelivery(files, smoke, onCorrection, { autoRepair = true } = {}) {
+  validateFiles(files)
+  return runChecks({ ...files }, smoke, autoRepair, null, onCorrection)
 }
 // 验证器只可修正既有文件；每次类型修正后重新检查，限制循环次数以免无限重试。
 async function runChecks(files, smoke, autoRepair, steps, onCorrection) {
