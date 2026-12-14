@@ -289,3 +289,84 @@ assert.deepEqual(blockedRounds, [0])
 console.log(
   'PASS plan normalization, bounded repair, unchanged files, protected checks and capability rejection',
 )
+
+// 不扩大联合类型，只允许唯一匹配的兄弟字段，复验实际价格与新增草案。
+const quoteFiles = {
+  'types.ts':
+    "export type WorkType='插画'|'封面';export type Scope='网络传播'|'全渠道买断';export interface Input { workType: WorkType; license: Scope }",
+  'business.ts':
+    "import type {Input} from './types'\nexport function fee(input:Input){return input.workType === '全渠道买断' ? 180 : 0}",
+  'App.tsx':
+    "import {fee} from './business'\n" +
+    `function App(){
+ const [title,setTitle]=React.useState('')
+ const [saved,save]=React.useState(false)
+ const cost=fee({workType:'插画',license:'全渠道买断'})
+ return <form onSubmit={e=>{e.preventDefault();save(true)}}>
+ <label>作品名称<input name="title" required value={title} onChange={e=>setTitle(e.target.value)}/></label>
+ <label>作品类型 <b aria-label="必填">*</b><select><option value="a">插画</option></select></label>
+ <button>保存</button><p>插画 · 180</p>
+ {saved&&<p>{title} · {cost}</p>}</form>
+}`,
+  'style.css': 'button{padding:8px}',
+}
+const quoteSmoke = ['填写:作品类型=插画>保存', '插画 · 180']
+await assert.rejects(buildApp(quoteFiles), /TS2367/)
+const result2367 = await buildApp(quoteFiles, quoteSmoke, true)
+assert.match(result2367.correctedFiles['business.ts'], /input.license ===/)
+assert.equal(result2367.completedTitle, true)
+for (const other of ['; secondary: Scope', '; secondary: string; other:Scope']) {
+  await assert.rejects(
+    buildApp(
+      {
+        ...quoteFiles,
+        'types.ts': quoteFiles['types.ts'].replace('license: Scope', 'license: Scope' + other),
+      },
+      null,
+      true,
+    ),
+    /TS2367/,
+  )
+}
+await assert.rejects(
+  buildApp(
+    {
+      ...quoteFiles,
+      'App.tsx': quoteFiles['App.tsx'].replace('save(true)', 'save(false)'),
+      'business.ts': result2367.correctedFiles['business.ts'],
+    },
+    quoteSmoke,
+    true,
+  ),
+  /操作后未出现/,
+)
+console.log('PASS TS2367 field ownership, ambiguous rejection, labeled select and new visible result')
+
+// 三类独立诊断连续出现也不应耗费模型修复预算。
+const bridgeQuote = {
+  ...quoteFiles,
+  'Bridge.ts':
+    "export type ReactNode = import('react').ReactNode\nexport const React = {useState: import('react').useState}",
+  'App.tsx':
+    "import { React } from './Bridge'\nfunction fieldId(children:React.ReactNode){return String(children.props.id || '')}\n" +
+    quoteFiles['App.tsx'],
+}
+const localFixes = []
+const confirmed = await engineer({
+  resume: { files: bridgeQuote, smoke: quoteSmoke },
+  event(role, text, extra) {
+    if (extra?.fixKind) localFixes.push(extra.file)
+  },
+  emit() {},
+  signal: new AbortController().signal,
+  call() {
+    assert.fail('静态可判定的修复不应调用模型')
+  },
+})
+assert.deepEqual(localFixes, ['Bridge.ts', 'business.ts', 'App.tsx'])
+assert.match(confirmed.files['App.tsx'], /isValidElement/)
+await assert.rejects(
+  buildApp({ ...bridgeQuote, 'Bridge.ts': bridgeQuote['Bridge.ts'] + "\nimport('./business')" }, null, true),
+  /禁止动态加载/,
+)
+console.log('PASS layered deterministic fixes without model calls and strict module isolation')

@@ -113,6 +113,166 @@ function repairTypes(sources, diagnostics) {
   }
   return Object.keys(fixes).length ? fixes : null
 }
+// TS2367 仅在同一对象有唯一匹配的必填字符串枚举字段时修正。
+// 不处理控制流收窄、宽字符串、可选字段、访问器或多义匹配。
+function repairComparisons(program, diagnostics, sources) {
+  const checker = program.getTypeChecker()
+  const edits = new Map()
+  const values = (type) =>
+    type.isUnion() && type.types.every((t) => t.flags === ts.TypeFlags.StringLiteral)
+      ? type.types.map((t) => t.value)
+      : null
+  for (const d of diagnostics) {
+    if (d.code !== 2367 || !d.file || !Object.hasOwn(sources, d.file.fileName)) continue
+    let node = ts.getTokenAtPosition(d.file, d.start)
+    while (node && !ts.isBinaryExpression(node)) node = node.parent
+    if (
+      !node ||
+      ![ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken].includes(
+        node.operatorToken.kind,
+      )
+    )
+      continue
+    const [prop, literal] = ts.isStringLiteral(node.left) ? [node.right, node.left] : [node.left, node.right]
+    if (
+      !ts.isStringLiteral(literal) ||
+      !ts.isPropertyAccessExpression(prop) ||
+      prop.questionDotToken ||
+      !ts.isIdentifier(prop.expression)
+    )
+      continue
+    const obj = checker.getTypeAtLocation(prop.expression)
+    if (!obj.isClassOrInterface() && !(obj.flags & ts.TypeFlags.Object)) continue
+    const fields = checker.getPropertiesOfType(obj)
+    const current = fields.find((f) => f.name === prop.name.text)
+    const fieldValues = (f) => {
+      const decl = f?.valueDeclaration
+      if (
+        !decl ||
+        !ts.isPropertySignature(decl) ||
+        !ts.isIdentifier(decl.name) ||
+        decl.questionToken ||
+        !decl.type
+      )
+        return null
+      return values(checker.getTypeFromTypeNode(decl.type))
+    }
+    const original = fieldValues(current)
+    const actual = values(checker.getTypeAtLocation(prop))
+    if (
+      !original ||
+      !actual ||
+      original.includes(literal.text) ||
+      original.length !== actual.length ||
+      !original.every((x) => actual.includes(x))
+    )
+      continue
+    const matches = fields.filter((f) => fieldValues(f)?.includes(literal.text))
+    if (matches.length !== 1) continue
+    const file = d.file.fileName
+    if (!edits.has(file)) edits.set(file, new Map())
+    edits.get(file).set(prop.name.getStart(), [prop.name.end, matches[0].name])
+  }
+  if (!edits.size) return
+  const fixes = {}
+  for (const [name, changes] of edits) {
+    let code = sources[name]
+    for (const [start, [end, text]] of [...changes].sort((a, b) => b[0] - a[0]))
+      code = code.slice(0, start) + text + code.slice(end)
+    fixes[name] = code
+  }
+  return fixes
+}
+// 仅识别纯 React 转发文件。整份文件必须匹配允许的别名与 Hook，其他动态导入仍拒绝。
+function normalizeReactBridge(ast) {
+  if (ast.parseDiagnostics.length || !ast.text.includes('import(')) return
+  const lines = ["import * as React from 'react'"]
+  let bridge = false
+  for (const node of ast.statements) {
+    if (!node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) return
+    if (ts.isTypeAliasDeclaration(node)) {
+      const alias = node.getText()
+      if (
+        !/^export\s+type\s+\w+(?:<[^<>]+>)?\s*=\s*import\((?:'react'|"react")\)\.(?:ReactNode|CSSProperties|FormEvent|ChangeEvent|MouseEvent|ReactElement)(?:<\w+>)?;?$/.test(
+          alias,
+        )
+      )
+        return
+      lines.push(alias.replace(/import\((?:'react'|"react")\)/, 'React'))
+      continue
+    }
+    if (
+      !ts.isVariableStatement(node) ||
+      bridge ||
+      node.declarationList.declarations.length !== 1 ||
+      !(node.declarationList.flags & ts.NodeFlags.Const)
+    )
+      return
+    const decl = node.declarationList.declarations[0]
+    const obj = decl.initializer
+    if (
+      decl.name.getText() !== 'React' ||
+      decl.type ||
+      !obj ||
+      !ts.isObjectLiteralExpression(obj) ||
+      !obj.properties.length
+    )
+      return
+    for (const item of obj.properties) {
+      if (
+        !ts.isPropertyAssignment(item) ||
+        !/^use(State|Memo|Effect|Callback|Ref|Reducer|Context|Id)$/.test(item.name.getText())
+      )
+        return
+      const init = item.initializer.getText()
+      if (init !== "import('react')." + item.name.text && init !== 'import("react").' + item.name.text) return
+    }
+    bridge = true
+    lines.push('export { React }')
+  }
+  if (bridge) return lines.join('\n')
+}
+
+// 表单包装器的 children 可以为空或为文本；仅在已有空字符串回退时加元素检查。
+function repairChildId(program, diagnostics, sources) {
+  const checker = program.getTypeChecker()
+  for (const d of diagnostics) {
+    if (d.code !== 2339 || !d.file || !Object.hasOwn(sources, d.file.fileName)) continue
+    const token = ts.getTokenAtPosition(d.file, d.start)
+    const props = token.parent
+    if (
+      token.getText() !== 'props' ||
+      !ts.isPropertyAccessExpression(props) ||
+      !ts.isIdentifier(props.expression) ||
+      props.expression.text !== 'children'
+    )
+      continue
+    const id = props.parent
+    if (!ts.isPropertyAccessExpression(id) || id.name.text !== 'id') continue
+    const fallback = id.parent
+    if (
+      !ts.isBinaryExpression(fallback) ||
+      fallback.left !== id ||
+      fallback.operatorToken.kind !== ts.SyntaxKind.BarBarToken ||
+      !ts.isStringLiteral(fallback.right) ||
+      fallback.right.text !== ''
+    )
+      continue
+    const type = checker.getTypeAtLocation(props.expression)
+    if (
+      type.aliasSymbol?.name !== 'ReactNode' ||
+      !type.isUnion() ||
+      !type.types.some((t) => t.symbol?.name === 'ReactElement')
+    )
+      continue
+    const name = d.file.fileName
+    const next =
+      sources[name].slice(0, id.getStart()) +
+      "(React.isValidElement<{id?: unknown}>(children) ? children.props.id : '')" +
+      sources[name].slice(id.end)
+    return { [name]: next }
+  }
+}
 function compile(files) {
   const source = files[app],
     css = files['style.css']
@@ -163,6 +323,8 @@ function compile(files) {
     )
       throw Error(name + ' 仅允许自包含 React 代码，去掉外部资源、导航、弹窗或危险调用')
     if (autoRepair) {
+      const bridge = normalizeReactBridge(ast)
+      if (bridge) return { typeFixes: { [name]: bridge }, fixKind: 'React 静态引用' }
       const imports = ast.statements.filter(
         (n) =>
           ts.isImportDeclaration(n) &&
@@ -250,6 +412,10 @@ function compile(files) {
     const diagnostics = ts.getPreEmitDiagnostics(program)
     const typeFixes = autoRepair && repairTypes(sources, diagnostics)
     if (typeFixes) return { typeFixes }
+    const comparisons = autoRepair && repairComparisons(program, diagnostics, sources)
+    if (comparisons) return { typeFixes: comparisons, fixKind: 'TS2367 枚举字段比较' }
+    const child = autoRepair && repairChildId(program, diagnostics, sources)
+    if (child) return { typeFixes: child, fixKind: 'React 子元素类型保护' }
     const fixed = files.autoRepair && validatorRepair(program, diagnostics, source)
     if (fixed) {
       const next = compile({ ...files, [app]: fixed, autoRepair: false })
@@ -300,6 +466,42 @@ async function control(frame, name) {
   return (await exact.isVisible()) ? exact : frame.getByText(name).first()
 }
 
+async function fillControl(frame, label, value) {
+  let field = frame.getByLabel(label, { exact: true })
+  if (!(await field.count())) {
+    // 标签可附加必填标识、单位和错误文案；只接受唯一匹配的标签前缀。
+    const escaped = label.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')
+    field = frame.getByLabel(new RegExp('^' + escaped + '(?:\\s|\\*|必填|$)'))
+  }
+  const timeout = 1800
+  const tag = await field.evaluate((el) => el.tagName, undefined, { timeout })
+  if (tag !== 'SELECT') return field.fill(value, { timeout })
+  const options = await field
+    .locator('option')
+    .evaluateAll((list) => list.map((o) => ({ label: o.label.trim(), value: o.value })))
+  const exact = options.filter((o) => o.label === value)
+  const matches = exact.length ? exact : options.filter((o) => o.value === value)
+  if (matches.length !== 1) throw Error('选项缺失或不唯一')
+  await field.selectOption({ value: matches[0].value }, { timeout })
+  return matches[0].label
+}
+
+// 旧计划可能遗漏必填标题。仅复用同一表单首个已选示例，不读取预期结果作为输入。
+async function completeTitle(target, sample) {
+  if (!sample || sample.length > 24) return false
+  const form = target.locator('xpath=ancestor::form[1]')
+  const title = form.locator('input[name="title"]:visible')
+  if ((await title.count()) !== 1 || (await title.inputValue())) return false
+  const required = await title.evaluate(
+    (el) =>
+      el.required ||
+      el.getAttribute('aria-required') === 'true' ||
+      Array.from(el.labels || []).some((l) => l.querySelector('[aria-label="必填"]')),
+  )
+  if (!required) return false
+  await title.fill(sample, { timeout: 1200 })
+  return true
+}
 // 兼容旧的单步表单验收。仅在发现同一动作的提交按钮时补齐可识别的演示字段。
 async function finishLegacyForm(frame, action, expected) {
   if (!expected.includes('成功') || (await frame.getByText(expected).first().isVisible())) return
@@ -416,18 +618,22 @@ async function verify(files) {
           })
         }
       }
-      if (!heading && (await frame.getByText(expected, { exact: true }).first().isVisible()))
-        throw Error('验收结果在操作前已存在，请使用操作后新增的状态')
+      const exactResult = frame.getByText(expected, { exact: true }).filter({ visible: true })
+      let baseline = heading ? 0 : await exactResult.count()
+      let sample
+      if (baseline && actions.length === 1) throw Error('验收结果在操作前已存在，请使用操作后新增的状态')
       for (const [i, action] of actions.entries()) {
         const fill = /^填写:([^=]+)=([^=]+)$/.exec(action)
         try {
           if (fill) {
-            await frame
-              .getByLabel(fill[1].trim(), { exact: true })
-              .first()
-              .fill(fill[2].trim(), { timeout: 1800 })
+            const selected = await fillControl(frame, fill[1].trim(), fill[2].trim())
+            if (selected && !sample) sample = selected
           } else {
             const target = i === 0 ? trigger : await control(frame, action)
+            if (!heading && i === actions.length - 1 && i > 0) {
+              if (actions.length < 6 && (await completeTitle(target, sample))) compiled.completedTitle = true
+              baseline = Math.max(baseline, await exactResult.count())
+            }
             await target.click({ timeout: 2000 })
           }
         } catch {
@@ -447,8 +653,8 @@ async function verify(files) {
         (/^(订单确认|确认订单)$/.test(expected)
           ? frame.getByText(/^(确认订单|订单确认)$/)
           : frame.getByText(expected))
-      await outcome
-        .first()
+      // 预览区可已有同名文字，提交后必须出现额外的可见匹配项。
+      await (baseline ? exactResult.nth(baseline) : outcome.first())
         .waitFor({ timeout: 2400 })
         .catch(async () => {
           throw Error('操作后未出现 ' + expected + (await controlsHint(frame)))

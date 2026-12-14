@@ -25,11 +25,11 @@ async function runChecks(files, smoke, autoRepair, steps, onCorrection) {
   for (let i = 0; i < 4; i++) {
     const result = await verifyOnce(files, smoke, autoRepair, steps)
     if (!result.typeFixes) return Object.keys(correctedFiles).length ? { ...result, correctedFiles } : result
-    if (!autoRepair || i === 3) throw Error('构建失败 · React 类型修复未收敛')
+    if (!autoRepair || i === 3) throw Error('构建失败 · 本地类型修复未收敛')
     for (const [file, code] of Object.entries(result.typeFixes)) {
       if (!Object.hasOwn(files, file) || typeof code !== 'string' || files[file] === code)
         throw Error('构建失败 · 无效的类型修复')
-      onCorrection?.({ file, before: files[file], code })
+      onCorrection?.({ file, before: files[file], code, fixKind: result.fixKind || 'React 类型引用' })
       files[file] = correctedFiles[file] = code
     }
   }

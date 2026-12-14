@@ -2,6 +2,15 @@
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 window.React = React
+// sandbox 禁止原生提交，也会阻止浏览器派发 submit。只派发页面内事件，绝不发送表单。
+document.addEventListener('click', (event) => {
+  const button = event.target.closest?.('button,input[type="submit"]')
+  const form = button?.form
+  if (!form || button.type !== 'submit' || button.matches(':disabled') || event.defaultPrevented) return
+  event.preventDefault()
+  if (!form.noValidate && !button.formNoValidate && !form.reportValidity()) return
+  form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true, submitter: button }))
+})
 window.addEventListener(
   'message',
   (e) => {

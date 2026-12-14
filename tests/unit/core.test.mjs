@@ -4,7 +4,14 @@ import assert from 'node:assert/strict'
 import { query, quotaReader, parseQuota } from '../../quota.mjs'
 import { inspect, guardInput } from '../../queue.mjs'
 import { validateFiles } from '../../check.mjs'
-import { patchFiles, requestData, validatePlan, streamModel, normalizeStep } from '../../engine.mjs'
+import {
+  restoreCheck,
+  patchFiles,
+  requestData,
+  validatePlan,
+  streamModel,
+  normalizeStep,
+} from '../../engine.mjs'
 import { policy, shell } from '../../frame-html.mjs'
 
 const quota = {
@@ -174,4 +181,11 @@ test('缺少结束标记或有效用量时不结算', async (t) => {
     run(() => {}),
     /回执不完整/,
   )
+})
+
+test('续修保留验收结果中的分隔符并优先读取结构化路径', () => {
+  const log = [{}, { role: '验证', text: 'TypeScript 编译 · 隔离浏览器检查 · 保存 → 作品 · 网络传播' }]
+  assert.deepEqual(restoreCheck(log), ['保存', '作品 · 网络传播'])
+  log[0].check = ['查看', '详情', 'heading']
+  assert.deepEqual(restoreCheck(log), log[0].check)
 })

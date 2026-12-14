@@ -4,7 +4,7 @@ import { failure } from './errors.mjs'
 import { scheduler, assertScope, inspect, guardInput } from './queue.mjs'
 import { setTimeout as waitForProbe } from 'node:timers/promises'
 import { buildApp, validateFiles } from './check.mjs'
-import { engineer, requestData, streamModel, sourceApp } from './engine.mjs'
+import { engineer, restoreCheck, requestData, streamModel, sourceApp } from './engine.mjs'
 import { shell, policy } from './frame-html.mjs'
 import { gzipSync } from 'node:zlib'
 import http from 'node:http'
@@ -308,8 +308,7 @@ function repairPack(owner, p, trace, continuing = false) {
     '版本已更新，请重新提交需求',
   )
   assertScope(first.text)
-  const verification = events.find((x) => x.role === '验证' && x.text.includes(' → '))
-  const smoke = first.check ?? verification?.text.split(' · ').at(-1).split(' → ') ?? null
+  const smoke = restoreCheck(events)
   const resume = {
     files,
     smoke,
@@ -361,7 +360,7 @@ async function generate(
   const cancelled = () => controller.signal.throwIfAborted()
   function event(role, text, extra = {}) {
     cancelled()
-    if (extra.check) log[0].check = extra.check
+    if (extra.check || extra.smoke) log[0].check = extra.check ?? extra.smoke
     if (extra.generatedTitle) log[0].generatedTitle = extra.generatedTitle
     // 流式规划共用一条时间线记录，避免每个字段新增一个步骤。
     const card = extra.phase === 'planning' && log.find((x) => x.phase === 'planning')
