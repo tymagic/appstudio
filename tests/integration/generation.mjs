@@ -1,6 +1,6 @@
 // 注入确定性模型输出，实际执行编译和浏览器检查，避免仅断言模型文本。
 import assert from 'node:assert/strict'
-import { validatePlan, normalizeStep, engineer, requestData } from '../../engine.mjs'
+import { beforeRepeatedEntry, validatePlan, normalizeStep, engineer, requestData } from '../../engine.mjs'
 import { buildApp, buildForDelivery } from '../../check.mjs'
 const files = (s) => ({ 'App.tsx': s, 'style.css': 'button{padding:12px}' })
 for (const src of [
@@ -304,6 +304,84 @@ await assert.rejects(
   /工程模块数超限/,
 )
 console.log('PASS streamed titles, fragmented markers, duplicate modules and unique file limits')
+// 宿主负责挂载。附加脚手架不得混入模块，也不能按文件名误删被业务引用的组件。
+const hostSource =
+  "import { App } from './App'\nimport {createRoot} from 'react-dom/client'\ncreateRoot(document.body).render(<App/>)"
+const extraHost = await streamedProject([
+  planHeader + '\n@@App.tsx\n' + signup['App.tsx'] + '\n@@style.css\n' + signup['style.css'],
+  '\n@@tsconfig.json\n{}\n@@vite.config.ts\nexport default {}\n@@main.tsx\n' + hostSource,
+])
+assert.deepEqual(extraHost.files, signup)
+assert(!extraHost.interactionPending)
+const legacyFiles = {
+  ...signup,
+  'main.tsx': hostSource,
+  'App.tsx': signup['App.tsx'] + '\n@@index.html\n<div id="root"></div>',
+}
+const rerun = await engineer({
+  resume: { title: '接龙', files: legacyFiles, smoke: [path, '接龙成功'] },
+  event() {},
+  emit() {},
+  signal: new AbortController().signal,
+  call() {
+    assert.fail('旧版脚手架应本地排除')
+  },
+})
+assert.deepEqual(rerun.files, signup)
+assert(legacyFiles['App.tsx'].includes('@@index.html'))
+await assert.rejects(buildApp({ ...signup, 'main.tsx': hostSource }), /只允许静态导入/)
+const modules = Array.from({ length: 14 }, (_, i) => (i === 0 ? 'main' : 'Helper' + i))
+const wide = await streamedProject([
+  '测试\n显示计算结果\n@@App.tsx\n' +
+    modules.map((m, i) => 'import {v' + i + "} from './" + m + "'").join('\n') +
+    '\nfunction App(){return <div>{' +
+    modules.map((m, i) => 'v' + i).join('+') +
+    '}</div>}\n' +
+    modules.map((m, i) => '@@' + m + '.tsx\nexport const v' + i + '=' + i).join('\n') +
+    '\n@@style.css\ndiv{color:red}',
+])
+assert.equal(Object.keys(wide.files).length, 16)
+assert(wide.files['main.tsx'])
+let graphRounds = 0
+await assert.rejects(
+  engineer({
+    input: requestData('生成接龙', null, null),
+    event() {},
+    emit() {},
+    signal: new AbortController().signal,
+    async call(messages, round, send) {
+      assert.match(messages[0].content, /唯一入口 App\.tsx/)
+      graphRounds++
+      if (!round)
+        send(
+          planHeader +
+            '\n@@App.tsx\n' +
+            signup['App.tsx'] +
+            '\n@@Offer.ts\nexport const fee=0\n@@style.css\n' +
+            signup['style.css'],
+        )
+      else send(JSON.stringify([{ file: 'Offer.ts', old: 'fee=' + (round - 1), new: 'fee=' + round }]))
+    },
+  }),
+  /Offer.ts 未从 App.tsx 引用.*停止重复调用/,
+)
+assert.equal(graphRounds, 3)
+console.log('PASS shared project contract, host-only pruning, live main, 16 files and bounded graph repairs')
+const history = [
+  ...Object.entries(legacyFiles).map(([file, code]) => ({ role: '执行', file, code })),
+  { role: '修复', text: '构建失败 · main.tsx 未从 App.tsx 引用 · 诊断' },
+  { role: '修复', file: 'main.tsx', code: 'broken' },
+  { role: '修复', file: 'App.tsx', code: 'broken' },
+]
+assert.deepEqual(beforeRepeatedEntry(history, '构建失败 · main.tsx 未从 App.tsx 引用'), legacyFiles)
+assert.equal(beforeRepeatedEntry(history, '构建失败 · Other.ts 未从 App.tsx 引用'), undefined)
+const loops = files(
+  "function App(){const a=[1,2,3];const b:number[]=[];let i=0;while(i<a.length){b.push(a[i]);i++}while(b.length<4){b.push(4)}return <div>{b.join(',')}</div>}",
+)
+const bounded = await buildApp(loops, null, true)
+assert.equal(bounded.correctedFiles['App.tsx'].match(/迭代次数超限/g).length, 2)
+await assert.rejects(buildApp(files('function App(){while(true){} return <div/>}'), null, true), /有界迭代/)
+console.log('PASS recover coherent source, bounded array iteration and unbounded loop rejection')
 const repairedRounds = []
 const repairedPlan = await planCase(
   malformed,

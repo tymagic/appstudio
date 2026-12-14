@@ -139,6 +139,7 @@ App-Studio/
 | [工作台](app.js) · [编辑器](editor.js) | 展示最近项目、队列、角色进度和文件树。Monaco 展示增量代码，保留各文件编辑状态。多选气泡将多处修改合并提交。 | [工作台端到端](tests/e2e/workbench.cjs) |
 | [API 与项目存储](server.mjs) | 校验匿名会话归属和项目版本。SQLite 保存草稿、运行记录与快照。保存和回滚使用版本检查，更新源码不会自动改写已发布作品。 | [项目生命周期](tests/integration/studio.mjs) |
 | [安全检查与队列](queue.mjs) | `guardInput` 拦截越权请求，`inspect` 识别需要澄清的能力，`scheduler` 管理串行执行、暂停、继续和事件推送。 | [任务与恢复](tests/integration/queue.mjs) |
+| [工程约束](project-contract.mjs) | 生成与修复共用入口、命名、文件数和容量规则。隔离环境按静态依赖关系区分多余挂载入口与业务模块，保留严格编译和运行检查。 | [生成回归](tests/integration/generation.mjs) |
 | [生成引擎](engine.mjs) | `requestData` 组装角色约束和选区上下文，`streamModel` 解析DeepSeek增量与用量，`engineer` 协调生成、验证和最多 20 轮模型修复。补丁必须唯一定位。 | [生成与修复](tests/integration/generation.mjs) |
 | [验证入口](check.mjs) · [沙箱执行](verify.mjs) | 限制文件路径和大小，执行类型检查、编译与浏览器交互验证。异常时返回诊断。 | [文件与补丁边界](tests/unit/core.test.mjs) |
 | [预览与运行](runtime.js) · [隔离页面](frame.js) | 在独立 iframe 里运行作品。通过专用消息通道传递浏览器状态与选区信息，工作台与作品隔离。 | [预览与发布](tests/e2e/workbench.cjs) |
@@ -194,7 +195,8 @@ flowchart LR
 | 提交生成请求 | [安全与调度](server.mjs) 先检查输入和项目权限。越权请求直接拒绝，能力或范围不明确时先向用户提问。 |
 | 确认需求与费用 | 工作台展示预估费用。确认后，[项目队列](queue.mjs) 按顺序处理请求，同一项目的后续修改等待当前任务结束。 |
 | 初始化任务 | 左侧时间线先显示「系统 · 初始化」，记录安全检查和项目准备结果。模板、已有源码、圈选范围、断点及费用预留按本轮实际情况显示，刷新后可查看。 |
-| 规划与生成 | [生成引擎](engine.mjs) 输出页面流程、交互状态和验收目标。工作台按文件实时显示代码变化。 |
+| 规划与生成 | [工程约束](project-contract.mjs) | 生成与修复共用入口、命名、文件数和容量规则。隔离环境按静态依赖关系区分多余挂载入口与业务模块，保留严格编译和运行检查。 | [生成回归](tests/integration/generation.mjs) |
+| [生成引擎](engine.mjs) 输出页面流程、交互状态和验收目标。工作台按文件实时显示代码变化。 |
 | 验证与修复 | [验证沙箱](verify.mjs) 执行类型检查、编译和浏览器交互测试。自动交互未确认仅提示。规划校正与代码补丁共用 20 轮上限，每轮重新验证。 |
 | 查看预览 | 安全、编译、页面运行检查通过且项目版本一致时，保存新版本并更新预览。交互待确认时队列照常继续。 |
 | 迭代应用 | 追加需求、[圈选修改](#圈选)或直接编辑源码。多处圈选可合并提交，修改经验证后更新预览。 |
@@ -368,6 +370,7 @@ RATE_002 | 已达到调用次数上限 | Call limit reached. | server.mjs · att
 COST_001 | 请核对估算或用量后重试 | Review the estimate or usage before retrying. | server.mjs · 估算、usage、settled
 SIZE_002 | 项目源码和修改上下文合计超过 192 KiB，请减少已有源码或分开编辑。 | Project source and edit context exceed 192 KiB. Reduce the source or edit separately. | server.mjs · inputSize，区分已有项目与用户输入
 SIZE_001 | 请精简内容或拆分需求 | Reduce the input or split the request. | server.mjs · 请求大小、上下文和输出长度
+BUILD_003 | 模块依赖不符合工程规范，请查看入口和导入诊断 | Invalid module graph. Check entry and import diagnostics. | verify.mjs · 入口、依赖与导入
 BUILD_001 | 构建失败，请检查代码诊断 | Build failed. Review code diagnostics. | check.mjs / verify.mjs · TypeScript、构建
 BUILD_002 | 交互验证失败，请检查预览 | Interaction checks failed. Inspect the preview. | verify.mjs · 浏览器验收
 MODEL_002 | 模型调用失败，请检查配置或重试 | Model request failed. Check settings or retry. | engine.mjs · 请求、响应格式

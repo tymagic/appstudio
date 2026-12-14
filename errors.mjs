@@ -191,6 +191,13 @@ export const catalog = [
     'server.mjs · 请求大小、上下文和输出长度',
   ],
   [
+    'BUILD_003',
+    /^构建失败 · .*?(?:未从 App\.tsx 引用|存在循环引用|只允许静态导入工程内模块)/,
+    '模块依赖不符合工程规范，请查看入口和导入诊断',
+    'Invalid module graph. Check entry and import diagnostics.',
+    'verify.mjs · 入口、依赖与导入',
+  ],
+  [
     'BUILD_001',
     /类型检查|编译|TS\d+|^构建失败(?!.*(?:未能操作|未出现|未能打开|未能完成))/,
     '构建失败，请检查代码诊断',

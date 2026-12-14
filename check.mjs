@@ -1,20 +1,19 @@
 // 工作台仅负责提交候选文件，编译和浏览器执行交给隔离验证进程。
 import http from 'node:http'
 import { spawn } from 'node:child_process'
-export const MAX_PROJECT_FILES = 16
-export function validateFiles(files) {
-  const names = Object.keys(files || {})
+import { validateFiles, MAX_SOURCE_LENGTH } from './project-contract.mjs'
+export { validateFiles }
+// 仅对生成候选和失败任务副本进行预检。手动保存与发布继续严格验证，不改用户源码。
+export async function inspectGenerated(files) {
+  validateFiles(files)
+  if (Object.keys(files).length === 2) return []
+  const { detached } = await verifyOnce(files, null, false, null, undefined, true)
   if (
-    !names.includes('App.tsx') ||
-    !names.includes('style.css') ||
-    names.length > MAX_PROJECT_FILES ||
-    names.some(
-      (n) =>
-        (n !== 'style.css' && !/^[A-Za-z][A-Za-z0-9_]{0,35}\.tsx?$/.test(n)) || typeof files[n] !== 'string',
-    ) ||
-    Object.values(files).join('').length > 45000
+    !Array.isArray(detached) ||
+    detached.some((n) => !Object.hasOwn(files, n) || n === 'App.tsx' || n === 'style.css')
   )
     throw Error('工程文件错误')
+  return detached
 }
 // 本地修正与模型补丁共享同一道提交检查，必须先验证整批输出，再通知编辑器或写日志。
 export function validateChanges(files, changes) {
@@ -27,7 +26,7 @@ export function validateChanges(files, changes) {
   }
   const empty = Object.keys(next).find((file) => !next[file].trim())
   if (empty) throw Error('无效的修复补丁 · ' + empty + ' 修改后为空，请保留完整模块')
-  if (Object.values(next).join('').length > 45000)
+  if (Object.values(next).join('').length > MAX_SOURCE_LENGTH)
     throw Error('无效的修复补丁 · 修改后工程总长度超过 45000 字符')
   return changes
 }
@@ -46,10 +45,11 @@ export function buildForDelivery(files, smoke, onCorrection, { autoRepair = true
 // 验证器只可修正既有文件；每次类型修正后重新检查，限制循环次数以免无限重试。
 async function runChecks(files, smoke, autoRepair, steps, onCorrection, inputs = []) {
   const correctedFiles = {}
-  for (let i = 0; i < 4; i++) {
+  const maxPasses = 6
+  for (let i = 0; i < maxPasses; i++) {
     const result = await verifyOnce(files, smoke, autoRepair, steps, inputs)
     if (!result.typeFixes) return Object.keys(correctedFiles).length ? { ...result, correctedFiles } : result
-    if (!autoRepair || i === 3) throw Error('构建失败 · 本地类型修复未收敛')
+    if (!autoRepair || i === maxPasses - 1) throw Error('构建失败 · 本地类型修复未收敛')
     const changes = Object.entries(result.typeFixes).map(([file, code]) => ({
       file,
       code,
@@ -67,15 +67,16 @@ async function runChecks(files, smoke, autoRepair, steps, onCorrection, inputs =
     }
   }
 }
-function verifyOnce(files, smoke, autoRepair, steps, inputs) {
+function verifyOnce(files, smoke, autoRepair, steps, inputs, preflight = false) {
   validateFiles(files)
-  files = { ...files, smoke, autoRepair, steps, inputs }
+  files = { ...files, smoke, autoRepair, steps, inputs, ...(preflight ? { preflight: true } : {}) }
   return new Promise((resolve, reject) => {
     const fail = () => reject(Error('验证容器繁忙或超时，已保留原版本'))
     function finish(raw) {
       try {
         const obj = JSON.parse(raw)
         if (obj.error) return reject(Error('构建失败 · ' + obj.error.slice(0, 600)))
+        if (preflight && obj.detached) return resolve(obj)
         if (autoRepair && obj.typeFixes) return resolve(obj)
         if (!obj.js || !obj.css) return fail()
         resolve(obj)

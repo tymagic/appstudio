@@ -13,6 +13,7 @@
 !Dockerfile.verify
 !frame-html.mjs
 !acceptance.mjs
+!project-contract.mjs
 !engine.mjs
 !check.mjs
 !verify.mjs

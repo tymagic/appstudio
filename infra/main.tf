@@ -15,7 +15,7 @@ data "tencentcloud_images" "ubuntu" {
 locals {
   zone  = "ap-guangzhou-6"
   host  = tencentcloud_instance.studio.public_ip
-  files = concat(["index.html", "app.js", "runtime.js", "style.css", "agents.mjs", "server.mjs", "Dockerfile", ".dockerignore", "compose.yaml", "compose.hy.yaml", "engine.mjs", "queue.mjs", "errors.mjs", "quota.mjs", "home-ideas.txt", "infra/drain.mjs", "check.mjs", "frame-html.mjs", "acceptance.mjs", "Dockerfile.verify", "verify.mjs", "package.json", "package-lock.json", "dist/h5.json", "dist/frame.js", "dist/editor.css", "dist/editor.js"], sort(tolist(fileset("${path.module}/..", "assets/*.jpg"))))
+  files = concat(["index.html", "app.js", "runtime.js", "style.css", "agents.mjs", "server.mjs", "Dockerfile", ".dockerignore", "compose.yaml", "compose.hy.yaml", "engine.mjs", "queue.mjs", "errors.mjs", "quota.mjs", "home-ideas.txt", "infra/drain.mjs", "check.mjs", "frame-html.mjs", "acceptance.mjs", "project-contract.mjs", "Dockerfile.verify", "verify.mjs", "package.json", "package-lock.json", "dist/h5.json", "dist/frame.js", "dist/editor.css", "dist/editor.js"], sort(tolist(fileset("${path.module}/..", "assets/*.jpg"))))
 }
 resource "tencentcloud_vpc" "studio" {
   name       = "app-studio-day"

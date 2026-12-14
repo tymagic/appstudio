@@ -30,7 +30,7 @@ if (!(Test-Path .terraform)){
 if ($Action -eq 'Plan'){
  & node quote.mjs
  if($LASTEXITCODE){throw 'Quote failed; plan blocked'}
- & tar.exe -cf release.tar -C .. index.html app.js runtime.js style.css agents.mjs server.mjs Dockerfile .dockerignore compose.yaml compose.hy.yaml engine.mjs queue.mjs errors.mjs quota.mjs home-ideas.txt infra/drain.mjs check.mjs frame-html.mjs acceptance.mjs Dockerfile.verify verify.mjs package.json package-lock.json dist assets
+ & tar.exe -cf release.tar -C .. index.html app.js runtime.js style.css agents.mjs server.mjs Dockerfile .dockerignore compose.yaml compose.hy.yaml engine.mjs queue.mjs errors.mjs quota.mjs home-ideas.txt infra/drain.mjs check.mjs frame-html.mjs acceptance.mjs project-contract.mjs Dockerfile.verify verify.mjs package.json package-lock.json dist assets
  if($LASTEXITCODE){throw 'Packaging failed'}
  if(!(Test-Path $ssh)){
   & ssh-keygen.exe -q -t rsa -b 3072 -f $ssh -N '""' -C appstudio

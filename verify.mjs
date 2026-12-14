@@ -6,7 +6,7 @@ import { parseActions } from './acceptance.mjs'
 import { shell } from './frame-html.mjs'
 import { rmSync } from 'node:fs'
 const socket = process.env.CHECK_SOCKET
-const app = 'App.tsx'
+import { ENTRY as app, validateFiles, blockedGlobals } from './project-contract.mjs'
 // Only change a validator when its success convention and the consuming state agree.
 function validatorRepair(program, diagnostics, source) {
   const checker = program.getTypeChecker(),
@@ -348,29 +348,54 @@ function repairChildId(program, diagnostics, sources) {
     return { [name]: next }
   }
 }
+// 只改写数组遍历、补齐长度等形态。保留原判断、更新与 continue 语义，超限显式失败。
+function boundedIterations(ast) {
+  const edits = []
+  let guard = '__studioIterations'
+  let suffix = 0
+  while (ast.text.includes(guard)) guard = '__studioIterations' + ++suffix
+  function lengthOf(node) {
+    return (
+      ts.isPropertyAccessExpression(node) && node.name.text === 'length' && ts.isIdentifier(node.expression)
+    )
+  }
+  function inspect(node) {
+    if (ts.isWhileStatement(node) && ts.isBlock(node.statement)) {
+      const expr = node.expression
+      if (
+        ts.isBinaryExpression(expr) &&
+        expr.operatorToken.kind === ts.SyntaxKind.LessThanToken &&
+        ((ts.isIdentifier(expr.left) && lengthOf(expr.right)) ||
+          (lengthOf(expr.left) && (ts.isIdentifier(expr.right) || ts.isNumericLiteral(expr.right))))
+      ) {
+        edits.push({
+          start: node.getStart(),
+          end: node.statement.getStart() + 1,
+          text:
+            'for (let ' +
+            guard +
+            ' = 0; ' +
+            expr.getText() +
+            '; ' +
+            guard +
+            '++) { if (' +
+            guard +
+            ' >= 100000) throw new Error("迭代次数超限");',
+        })
+      }
+    }
+    ts.forEachChild(node, inspect)
+  }
+  inspect(ast)
+  if (!edits.length) return
+  let text = ast.text
+  for (const edit of edits.reverse()) text = text.slice(0, edit.start) + edit.text + text.slice(edit.end)
+  return text
+}
 // 仅检查实际语法节点与浏览器全局绑定。文案、注释、业务字段和同名局部函数不参与关键字匹配。
 function checkBrowserAccess(program, names) {
   const checker = program.getTypeChecker()
-  const blocked = new Set([
-    'fetch',
-    'eval',
-    'Function',
-    'XMLHttpRequest',
-    'WebSocket',
-    'Worker',
-    'navigator',
-    'location',
-    'opener',
-    'parent',
-    'postMessage',
-    'indexedDB',
-    'alert',
-    'prompt',
-    'confirm',
-    'open',
-    'cookie',
-    'innerHTML',
-  ])
+  const blocked = new Set(blockedGlobals)
   for (const name of names) {
     const file = program.getSourceFile(name)
     function stop(node, reason) {
@@ -410,6 +435,41 @@ function checkBrowserAccess(program, names) {
     inspect(file)
   }
 }
+// 先按真实 AST 建图。仅隔离入口不可达、且明确属于宿主挂载的文件，不按名称删除业务模块。
+function detachedHosts(files) {
+  const sources = { ...files }
+  for (const field of ['preflight', 'smoke', 'autoRepair', 'steps', 'inputs']) delete sources[field]
+  validateFiles(sources)
+  const names = Object.keys(sources).filter((n) => n !== 'style.css')
+  const modules = new Map(names.map((n) => ['./' + n.split('.')[0], n]))
+  const graph = new Map()
+  const hosts = new Set()
+  for (const name of names) {
+    const ast = ts.createSourceFile(name, sources[name], ts.ScriptTarget.Latest, true)
+    const deps = []
+    for (const stmt of ast.statements) {
+      if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
+      const path = stmt.moduleSpecifier.text
+      const target = modules.get(path)
+      if (target) deps.push(target)
+      if (target === app || /^react-dom(?:\/client)?$/.test(path)) hosts.add(name)
+    }
+    if (
+      /^(main|index|bootstrap|entry|client|root)\.tsx?$/i.test(name) &&
+      /\b(?:createRoot|hydrateRoot|ReactDOM)\b/.test(sources[name])
+    )
+      hosts.add(name)
+    graph.set(name, deps)
+  }
+  const live = new Set()
+  function visit(name) {
+    if (live.has(name)) return
+    live.add(name)
+    graph.get(name).forEach(visit)
+  }
+  visit(app)
+  return [...hosts].filter((n) => !live.has(n))
+}
 function compile(files) {
   const source = files[app],
     css = files['style.css']
@@ -422,18 +482,9 @@ function compile(files) {
   delete sources.inputs
   const names = Object.keys(sources).filter((n) => n !== 'style.css')
   const multi = names.length > 1
-  if (
-    source == null ||
-    css == null ||
-    names.length > 9 ||
-    names.some((n) => !/^[A-Za-z][A-Za-z0-9_]{0,35}\.tsx?$/.test(n)) ||
-    new Set(names.map((n) => n.split('.')[0].toLowerCase())).size !== names.length ||
-    Object.values(sources).some((v) => typeof v !== 'string')
-  )
-    throw Error('工程入口、文件名或文件数量不符合要求')
+  validateFiles(sources)
   const empty = Object.keys(sources).find((name) => !sources[name].trim())
   if (empty) throw Error(empty + ' 文件内容为空，请保留完整模块')
-  if (Object.values(sources).join('').length > 45000) throw Error('工程总长度超过 45000 字符')
   const modules = new Map(names.map((n) => ['./' + n.split('.')[0], n]))
   const graph = new Map()
   // 同一轮收集各文件互不依赖的导入修正，避免模块数量消耗本地复验轮数。
@@ -467,6 +518,12 @@ function compile(files) {
         if (!next.trim()) throw Error(name + ' 仅含重复样式导入，请保留有效模块')
         importFixes[name] = next
         kinds.add('重复样式引入')
+        continue
+      }
+      const bounded = boundedIterations(ast)
+      if (bounded) {
+        importFixes[name] = bounded
+        kinds.add('有界数组迭代')
         continue
       }
       const bridge = normalizeReactBridge(ast)
@@ -532,7 +589,11 @@ function compile(files) {
     order.push(n)
   }
   visit(app)
-  if (order.length !== names.length) throw Error(names.find((n) => !order.includes(n)) + ' 未从 App.tsx 引用')
+  if (order.length !== names.length)
+    throw Error(
+      names.filter((n) => !order.includes(n)).join('、') +
+        ' 未从 App.tsx 引用，请在业务调用方导入并使用对应功能，禁止挂载第二入口',
+    )
   const opts = {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.CommonJS,
@@ -974,6 +1035,7 @@ async function checkInteraction(frame, files, compiled) {
 }
 
 async function verify(files) {
+  if (files.preflight === true) return { detached: detachedHosts(files) }
   const compiled = compile(files)
   if (compiled.typeFixes) return compiled
   const linux = process.platform === 'linux'
