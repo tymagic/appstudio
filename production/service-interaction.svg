@@ -197,8 +197,8 @@
 <text x="968.5" y="2193" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">返回验证摘要，初始化所需资源并验证静态制品、接口与任务</text>
 <path d="M1444 2252H117" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <rect x="1441" y="2249" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
-<rect x="456.0" y="2222" width="649.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="780.5" y="2241" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">全球发布时验证 EdgeOne 回源、预热和多地探测结果。未配置的步骤标记为跳过。</text>
+<rect x="500.0" y="2222" width="561.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="780.5" y="2241" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">校验区域 CDN 回源与版本。全球发布额外检查预热、多地探测和路由。</text>
 <path d="M1444 2300H117" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
 <rect x="1441" y="2297" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
 <rect x="528.0" y="2270" width="505.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
@@ -206,7 +206,7 @@
 <path d="M1444 2348H117" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
 <rect x="1441" y="2345" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
 <rect x="490.0" y="2318" width="581.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="780.5" y="2337" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">探测失败保留原版本，切流后异常则回退。主动撤回优先，禁止自动恢复。</text>
+<text x="780.5" y="2337" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">加速校验失败暂停切流，保留原版本。切流后异常则回退，主动撤回优先。</text>
 <path d="M58 2442h46" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
 <text x="117" y="2448" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">正常请求</text>
 <path d="M299 2442h46" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
