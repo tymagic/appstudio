@@ -18,6 +18,7 @@ assert.equal(
   null,
 )
 assert.equal(failure('自动修复补丁格式无效，已保留原版本').code, 'REPAIR_001')
+assert.equal(failure('构建失败 · util.ts 禁止动态加载 · 最后补丁被拒绝 · 无效的修复补丁').code, 'BUILD_001')
 assert.equal(failure('构建失败 · 未能操作 查看记录').code, 'BUILD_002')
 assert.equal(failure('版本冲突，已保留当前版本').code, 'DATA_002')
 import { catalog, failure } from '../../errors.mjs'

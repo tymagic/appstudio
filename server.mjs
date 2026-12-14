@@ -6,6 +6,7 @@ import { setTimeout as waitForProbe } from 'node:timers/promises'
 import { buildForDelivery, validateFiles } from './check.mjs'
 import {
   engineer,
+  beforeEmptyPatch,
   beforeRepeatedEntry,
   restoreCheck,
   requestData,
@@ -326,10 +327,13 @@ function repairPack(owner, p, trace, continuing = false) {
   )
   assertScope(first.text)
   const smoke = restoreCheck(events)
-  const earlier = continuing ? null : beforeRepeatedEntry(events, r.status, smoke)
-  if (earlier) validateFiles(earlier)
+  const intact =
+    !continuing && Object.values(files).some((code) => !code.trim()) ? beforeEmptyPatch(events) : null
+  const earlier = continuing || intact ? null : beforeRepeatedEntry(events, r.status, smoke)
+  if (intact || earlier) validateFiles(intact ?? earlier)
   const resume = {
-    files: earlier ?? files,
+    files: intact ?? earlier ?? files,
+    restoredBlank: !!intact,
     restoredEntry: !!earlier,
     smoke,
     prompt: first.text,
@@ -403,6 +407,7 @@ async function generate(
     else event('初始化', '项目已就绪，已整理本轮需求')
     if (q.target) event('初始化', '已载入本轮圈选范围和修改要求')
     if (q.max) event('初始化', '已核对本轮预估费用上限并登记用量预留')
+    if (resume?.restoredBlank) event('初始化', '检测到旧补丁清空文件，已取回该批修改前的完整工程')
     if (resume?.restoredEntry) event('初始化', '已恢复首次入口失败时的可编译快照，避免沿用无效补丁')
     if (prefix) event('执行', '从已保存的代码断点继续')
     else if (resume) event('修复', '已恢复失败源码 · 重新验证，最多 ' + MAX_REPAIRS + ' 次模型修复')

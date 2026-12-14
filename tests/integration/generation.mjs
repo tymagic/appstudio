@@ -203,7 +203,7 @@ const resumeRound = () =>
     signal: new AbortController().signal,
     call: async (_, round, send) => {
       attempts.push(round)
-      send('[]')
+      send(JSON.stringify({ invalid: round }))
     },
   })
 await assert.rejects(resumeRound(), /补丁格式无效/)
@@ -585,3 +585,76 @@ await assert.rejects(
 console.log(
   'PASS interaction warnings never mask runtime exceptions, blank pages, type errors or safety failures',
 )
+
+// React 类型转发的处理不依赖文件名或业务，仍必须真的编译、渲染并完成交互。
+const aliases =
+  "export namespace React {\n  export type ReactNode = import('react').ReactNode\n  export type CSSProperties = import('react').CSSProperties\n  export type FormEvent<T = Element> = import('react').FormEvent<T>\n}"
+const forwarded = {
+  'App.tsx':
+    "import './style.css'\nimport {Panel} from './Panel'\nimport {Label} from './Label'\nimport {Note} from './Note'\nfunction App(){return <><Label/><Panel/><Note/></>}",
+  'Panel.tsx':
+    "import {React} from './Bindings'\nexport function Panel(){const [done,setDone]=React.useState(false);const label:React.ReactNode=done?'已确认':'确认';const s:React.CSSProperties={padding:4};return <button style={s} onClick={()=>setDone(true)}>{label}</button>}",
+  'Bindings.ts': aliases,
+  'Label.tsx':
+    "import type { ReactNode } from 'react'\nexport function Label(){const label:ReactNode='收件箱';return <h2>{label}</h2>}",
+  'Note.tsx':
+    "import type { CSSProperties } from 'react'\nexport function Note(){const css:CSSProperties={margin:1};return <p style={css}>提示</p>}",
+  'style.css': 'button{color:green}',
+}
+const bridgeResult = await engineer({
+  resume: { files: { ...forwarded }, smoke: ['确认', '已确认'] },
+  event() {},
+  emit() {},
+  signal: new AbortController().signal,
+  call() {
+    assert.fail('纯类型转发不应请求模型')
+  },
+})
+assert.equal(bridgeResult.interactionPending, undefined)
+assert.match(bridgeResult.files['Bindings.ts'], /export \{ React \}/)
+assert.doesNotMatch(bridgeResult.files['App.tsx'], /style\.css/)
+for (const code of [
+  aliases.replace("'react'", "'external'"),
+  aliases.replace('ReactNode =', 'Other ='),
+  aliases.replace('export namespace', 'export declare namespace'),
+  aliases.replace('namespace React {', 'namespace React { export const x = 1;'),
+  aliases + "\nconst dynamic=import('react')",
+])
+  await assert.rejects(buildApp({ ...forwarded, 'Bindings.ts': code }, null, true), /禁止动态加载/)
+console.log('PASS offline React type bridges, genuine browser interaction and strict namespace boundaries')
+
+// 失败补丁不污染下一轮输入。重复无效响应提前退出，保留原始编译错误。
+const broken = {
+  'App.tsx': "import {cost} from './Price'\nfunction App(){return <button>{cost}</button>}",
+  'Price.ts': 'export const cost = missingValue',
+  'style.css': 'button{color:green}',
+}
+const emptyPrice = JSON.stringify([
+  { file: 'App.tsx', old: '{cost}</button>', new: '{100}</button>' },
+  { file: 'Price.ts', old: broken['Price.ts'], new: '' },
+])
+for (const repeat of [false, true]) {
+  const called = []
+  const run = engineer({
+    resume: { files: { ...broken } },
+    signal: new AbortController().signal,
+    event() {},
+    emit() {},
+    async call(messages, round, send) {
+      called.push(round)
+      const data = JSON.parse(messages[1].content)
+      assert.deepEqual(data.files, broken)
+      assert.match(data.diagnostic, /TS2304/)
+      if (round === 2) assert.match(data.feedback, /Price.ts 修改后为空/)
+      send(
+        round === 1 || repeat
+          ? emptyPrice
+          : JSON.stringify([{ file: 'Price.ts', old: 'missingValue', new: '88' }]),
+      )
+    },
+  })
+  if (repeat) await assert.rejects(run, /TS2304.*最后补丁被拒绝.*Price.ts 修改后为空.*重复返回/)
+  else assert.equal((await run).files['Price.ts'], 'export const cost = 88')
+  assert.deepEqual(called, [1, 2])
+}
+console.log('PASS atomic patch rejection, clean retries and early termination on repeated invalid edits')

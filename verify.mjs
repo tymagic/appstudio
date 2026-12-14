@@ -184,14 +184,88 @@ function repairComparisons(program, diagnostics, sources) {
   }
   return fixes
 }
+// 只接受直接转发同名 React 类型的别名。禁止把任意命名空间、运行时代码或外部导入视为类型。
+const bridgeTypes = new Set([
+  ...reactTypes,
+  'FormEvent',
+  'ChangeEvent',
+  'MouseEvent',
+  'KeyboardEvent',
+  'FocusEvent',
+  'SyntheticEvent',
+  'PointerEvent',
+  'DragEvent',
+])
+function isReactAlias(node) {
+  if (
+    !ts.isTypeAliasDeclaration(node) ||
+    !bridgeTypes.has(node.name.text) ||
+    node.modifiers?.length !== 1 ||
+    node.modifiers[0].kind !== ts.SyntaxKind.ExportKeyword
+  )
+    return false
+  const type = node.type
+  if (
+    !ts.isImportTypeNode(type) ||
+    type.isTypeOf ||
+    type.attributes ||
+    !ts.isLiteralTypeNode(type.argument) ||
+    !ts.isStringLiteral(type.argument.literal) ||
+    type.argument.literal.text !== 'react' ||
+    !type.qualifier ||
+    !ts.isIdentifier(type.qualifier) ||
+    type.qualifier.text !== node.name.text
+  )
+    return false
+  const params = node.typeParameters ?? []
+  const args = type.typeArguments ?? []
+  return (
+    params.length === args.length &&
+    params.every(
+      (p, i) =>
+        !p.constraint &&
+        !p.modifiers &&
+        (!p.default || /^(?:Element|HTMLElement|HTML\w+Element)$/.test(p.default.getText())) &&
+        ts.isTypeReferenceNode(args[i]) &&
+        ts.isIdentifier(args[i].typeName) &&
+        args[i].typeName.text === p.name.text &&
+        !args[i].typeArguments,
+    )
+  )
+}
 // 仅识别纯 React 转发文件。整份文件必须匹配允许的别名与 Hook，其他动态导入仍拒绝。
 function normalizeReactBridge(ast) {
-  if (ast.parseDiagnostics.length || !ast.text.includes('import(')) return
+  if (ast.parseDiagnostics.length || !ast.text.includes('import')) return
   const lines = ["import * as React from 'react'"]
+  const first = ast.statements[0]
+  if (
+    ast.statements.length === 1 &&
+    ts.isModuleDeclaration(first) &&
+    first.flags & ts.NodeFlags.Namespace &&
+    first.name.getText() === 'React' &&
+    first.modifiers?.length === 1 &&
+    first.modifiers[0].kind === ts.SyntaxKind.ExportKeyword &&
+    first.body &&
+    ts.isModuleBlock(first.body) &&
+    first.body.statements.length &&
+    first.body.statements.every(isReactAlias)
+  ) {
+    // 保留原文件和导出名，所有引用方继续使用本地沙箱已有的 React。
+    return lines[0] + '\nexport { React }'
+  }
   let bridge = false
   for (const node of ast.statements) {
     if (!node.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) return
     if (ts.isTypeAliasDeclaration(node)) {
+      if (isReactAlias(node)) {
+        lines.push(
+          node.getText().slice(0, node.type.getStart() - node.getStart()) +
+            'React.' +
+            node.type.qualifier.getText() +
+            node.getText().slice(node.type.qualifier.end - node.getStart()),
+        )
+        continue
+      }
       const alias = node.getText()
       if (
         !/^export\s+type\s+\w+(?:<[^<>]+>)?\s*=\s*import\((?:'react'|"react")\)\.(?:ReactNode|CSSProperties|FormEvent|ChangeEvent|MouseEvent|ReactElement)(?:<\w+>)?;?$/.test(
@@ -231,7 +305,7 @@ function normalizeReactBridge(ast) {
     bridge = true
     lines.push('export { React }')
   }
-  if (bridge) return lines.join('\n')
+  if (bridge || (ast.statements.length && ast.statements.every(isReactAlias))) return lines.join('\n')
 }
 
 // 表单包装器的 children 可以为空或为文本；仅在已有空字符串回退时加元素检查。
@@ -286,17 +360,22 @@ function compile(files) {
   const names = Object.keys(sources).filter((n) => n !== 'style.css')
   const multi = names.length > 1
   if (
-    !source ||
-    !css ||
+    source == null ||
+    css == null ||
     names.length > 9 ||
     names.some((n) => !/^[A-Za-z][A-Za-z0-9_]{0,35}\.tsx?$/.test(n)) ||
     new Set(names.map((n) => n.split('.')[0].toLowerCase())).size !== names.length ||
-    Object.values(sources).some((v) => typeof v !== 'string' || !v.trim()) ||
-    Object.values(sources).join('').length > 45000
+    Object.values(sources).some((v) => typeof v !== 'string')
   )
-    throw Error('工程文件缺失或过大')
+    throw Error('工程入口、文件名或文件数量不符合要求')
+  const empty = Object.keys(sources).find((name) => !sources[name].trim())
+  if (empty) throw Error(empty + ' 文件内容为空，请保留完整模块')
+  if (Object.values(sources).join('').length > 45000) throw Error('工程总长度超过 45000 字符')
   const modules = new Map(names.map((n) => ['./' + n.split('.')[0], n]))
   const graph = new Map()
+  // 同一轮收集各文件互不依赖的导入修正，避免模块数量消耗本地复验轮数。
+  const importFixes = {}
+  const kinds = new Set()
   for (const name of names) {
     const text = sources[name]
     const ast = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true)
@@ -335,10 +414,17 @@ function compile(files) {
       if (styles.length) {
         let next = text
         for (const item of styles.reverse()) next = next.slice(0, item.getStart()) + next.slice(item.end)
-        return { typeFixes: { [name]: next }, fixKind: '重复样式引入' }
+        if (!next.trim()) throw Error(name + ' 仅含重复样式导入，请保留有效模块')
+        importFixes[name] = next
+        kinds.add('重复样式引入')
+        continue
       }
       const bridge = normalizeReactBridge(ast)
-      if (bridge) return { typeFixes: { [name]: bridge }, fixKind: 'React 静态引用' }
+      if (bridge) {
+        importFixes[name] = bridge
+        kinds.add('React 静态引用')
+        continue
+      }
       const imports = ast.statements.filter(
         (n) =>
           ts.isImportDeclaration(n) &&
@@ -356,7 +442,9 @@ function compile(files) {
             .join('\n')
           next = next.slice(0, decl.getStart()) + aliases + next.slice(decl.end)
         }
-        return { typeFixes: { [name]: next } }
+        importFixes[name] = next
+        kinds.add('React 类型引用')
+        continue
       }
     }
     const deps = []
@@ -382,6 +470,7 @@ function compile(files) {
     inspect(ast)
     graph.set(name, deps)
   }
+  if (kinds.size) return { typeFixes: importFixes, fixKind: [...kinds].join('、') }
   const order = [],
     stack = new Set()
   function visit(n) {

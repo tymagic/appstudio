@@ -15,6 +15,21 @@ export function validateFiles(files) {
   )
     throw Error('工程文件错误')
 }
+// 本地修正与模型补丁共享同一道提交检查，必须先验证整批输出，再通知编辑器或写日志。
+export function validateChanges(files, changes) {
+  const next = { ...files }
+  for (const { file, code } of changes) {
+    if (!Object.hasOwn(files, file) || typeof code !== 'string')
+      throw Error('无效的修复补丁 · 只能修改已有文件')
+    if (code === files[file]) throw Error('无效的修复补丁 · ' + file + ' 没有实际变化')
+    next[file] = code
+  }
+  const empty = Object.keys(next).find((file) => !next[file].trim())
+  if (empty) throw Error('无效的修复补丁 · ' + empty + ' 修改后为空，请保留完整模块')
+  if (Object.values(next).join('').length > 45000)
+    throw Error('无效的修复补丁 · 修改后工程总长度超过 45000 字符')
+  return changes
+}
 // 离线回归和预制模板仍使用严格断言，线上生成只把交互偏差带回工作台。
 export function buildApp(files, smoke = null, autoRepair = false, steps = null, onCorrection) {
   validateFiles(files)
@@ -34,11 +49,20 @@ async function runChecks(files, smoke, autoRepair, steps, onCorrection) {
     const result = await verifyOnce(files, smoke, autoRepair, steps)
     if (!result.typeFixes) return Object.keys(correctedFiles).length ? { ...result, correctedFiles } : result
     if (!autoRepair || i === 3) throw Error('构建失败 · 本地类型修复未收敛')
-    for (const [file, code] of Object.entries(result.typeFixes)) {
-      if (!Object.hasOwn(files, file) || typeof code !== 'string' || files[file] === code)
-        throw Error('构建失败 · 无效的类型修复')
-      onCorrection?.({ file, before: files[file], code, fixKind: result.fixKind || 'React 类型引用' })
-      files[file] = correctedFiles[file] = code
+    const changes = Object.entries(result.typeFixes).map(([file, code]) => ({
+      file,
+      code,
+      before: files[file],
+      fixKind: result.fixKind || 'React 类型引用',
+    }))
+    try {
+      validateChanges(files, changes)
+    } catch (error) {
+      throw Error('构建失败 · 本地修正未应用 · ' + error.message)
+    }
+    for (const change of changes) {
+      onCorrection?.(change)
+      files[change.file] = correctedFiles[change.file] = change.code
     }
   }
 }

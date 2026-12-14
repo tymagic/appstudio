@@ -413,6 +413,12 @@ try {
     .get(projectId)
   const oldEvents = JSON.parse(oldRun.log)
   oldEvents[1].at = Date.now()
+  // 模拟旧版本把同批补丁写坏，点击继续修复必须取回改动前的所有文件。
+  oldEvents.push(
+    { role: '验证', text: 'TypeScript 编译', at: Date.now() },
+    { role: '修复', text: '错误替换', file: 'App.tsx', code: 'not valid TypeScript', at: Date.now() },
+    { role: '修复', text: '清空文件', file: 'style.css', code: '', at: Date.now() },
+  )
   testDb
     .prepare("UPDATE runs SET status='不安全或无效的修复补丁',log=? WHERE id=?")
     .run(JSON.stringify(oldEvents), oldRun.id)
@@ -443,8 +449,12 @@ try {
       .price,
     0,
   )
+  const repairLog = JSON.parse(
+    afterRepair.prepare('SELECT log FROM runs WHERE pid=? ORDER BY rowid DESC LIMIT 1').get(projectId).log,
+  )
+  assert.ok(repairLog.some((e) => e.role === '初始化' && e.text.includes('旧补丁清空文件')))
   afterRepair.close()
-  console.log('PASS manual resume snapshot with no model call')
+  console.log('PASS manual resume from before a destructive legacy patch with no model call')
   console.log('PASS estimate tooltip, save indicator, multiple saves, restore and reload')
   // 模拟首轮规划与页面不一致。确认警告持久化、后续任务可运行，发布使用真实本机站点。
   await coverage.checkpoint(page)

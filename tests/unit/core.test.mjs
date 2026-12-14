@@ -6,6 +6,7 @@ import { inspect, guardInput } from '../../queue.mjs'
 import { validateFiles } from '../../check.mjs'
 import {
   restoreCheck,
+  beforeEmptyPatch,
   beforeRepeatedEntry,
   patchFiles,
   requestData,
@@ -124,6 +125,59 @@ for (const [name, patch] of Object.entries({
   test('拒绝补丁 · ' + name, () =>
     assert.throws(() => patchFiles({ 'App.tsx': 'abc a' }, JSON.stringify(patch))),
   )
+test('按整批最终内容检查。允许删除多余导入，禁止清空文件、净零替换和超长工程', () => {
+  const files = Object.freeze({ 'App.tsx': 'import x\nrender()', 'logic.ts': 'old' })
+  const partial = { old: 'import x\n', new: '' }
+  const attempt = (items) => patchFiles(files, JSON.stringify(items))
+  assert.equal(attempt([partial])[0].code, 'render()')
+  for (const value of ['', '  \n\t']) {
+    assert.throws(
+      () => attempt([partial, { file: 'logic.ts', old: 'old', new: value }]),
+      /logic.ts 修改后为空/,
+    )
+  }
+  assert.throws(
+    () =>
+      attempt([
+        { old: 'import x\n', new: 'import ' },
+        { old: 'render()', new: 'x\nrender()' },
+      ]),
+    /没有实际变化/,
+  )
+  assert.throws(
+    () =>
+      patchFiles(
+        { 'App.tsx': 'a', 'style.css': 's'.repeat(44999) },
+        JSON.stringify([{ old: 'a', new: 'ab' }]),
+      ),
+    /45000/,
+  )
+  assert.equal(files['App.tsx'], 'import x\nrender()')
+  assert.equal(files['logic.ts'], 'old')
+})
+test('允许一次补全原本为空的模块，禁止借空串随意插入或绕开空文件检查', () => {
+  const files = { 'App.tsx': 'entry', 'ui.ts': '' }
+  const fill = { file: 'ui.ts', old: '', new: 'export const text=1' }
+  assert.equal(patchFiles(files, JSON.stringify([fill]))[0].code, fill.new)
+  assert.throws(() => patchFiles(files, JSON.stringify([{ ...fill, file: 'App.tsx' }])), /缺少原文/)
+  assert.throws(() => patchFiles(files, JSON.stringify([fill, fill])), /缺少原文/)
+  assert.throws(() => patchFiles(files, JSON.stringify([{ old: 'entry', new: 'other' }])), /ui.ts 修改后为空/)
+})
+test('旧任务取回清空前整批快照，不混入同批次其他改动', () => {
+  const log = [
+    { role: '执行', file: 'App.tsx', code: 'original' },
+    { role: '执行', file: 'style.css', code: 'body{}' },
+    { role: '执行', file: 'ui.ts', code: 'module' },
+    { role: '验证' },
+    { role: '修复', file: 'App.tsx', code: 'without dependency' },
+  ]
+  assert.equal(beforeEmptyPatch(log), undefined)
+  assert.deepEqual(beforeEmptyPatch([...log, { role: '修复', file: 'ui.ts', code: '  ' }]), {
+    'App.tsx': 'original',
+    'style.css': 'body{}',
+    'ui.ts': 'module',
+  })
+})
 test('沙箱页面禁止外部连接，动态脚本不允许提前闭合', () => {
   assert.match(policy, /connect-src 'none'/)
   assert.match(policy, /form-action 'none'/)
