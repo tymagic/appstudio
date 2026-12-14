@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1190" viewBox="0 0 1560 1190" role="img" aria-labelledby="header desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1510" viewBox="0 0 1560 1510" role="img" aria-labelledby="header desc">
 <title id="header">K8s 微服务部署架构</title><desc id="desc">8 个服务独立发布  ·  Deployment 管理常驻副本  ·  HPA 弹性伸缩  ·  Job 调度验证和探测任务</desc>
 <style>text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}</style>
 <defs>
@@ -8,7 +8,7 @@
 <marker id="m3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#6749BA" d="M0 0L8 4 0 8Z"/></marker>
 <marker id="m4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#A95616" d="M0 0L8 4 0 8Z"/></marker>
 </defs>
-<rect x="0" y="0" width="1560" height="1190" rx="0" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1560" height="1510" rx="0" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
 <rect x="0" y="0" width="1560" height="143" rx="0" fill="#132942" stroke="none" stroke-width="1.5"/>
 <text x="52" y="38" font-size="17" font-weight="700" text-anchor="start" fill="#A6CDFE">APP STUDIO    /    01     •     正式版</text>
 <text x="52" y="87" font-size="36" font-weight="700" text-anchor="start" fill="white">K8s 微服务部署架构</text>
@@ -18,12 +18,9 @@
 <rect x="52" y="172" width="340" height="92" rx="14" fill="#E8F0FF" stroke="#BDCFF6" stroke-width="1.5"/>
 <text x="222.0" y="209" font-size="22" font-weight="700" text-anchor="middle" fill="#2458C6">工作台  /  Web</text>
 <text x="222.0" y="239" font-size="17" font-weight="400" text-anchor="middle" fill="#455D76">React · 按需加载编辑器</text>
-<rect x="424" y="172" width="712" height="92" rx="14" fill="#E8F0FF" stroke="#BDCFF6" stroke-width="1.5"/>
-<text x="780.0" y="209" font-size="22" font-weight="700" text-anchor="middle" fill="#2458C6">HTTPS 入口  →  Go 接入服务</text>
-<text x="780.0" y="239" font-size="17" font-weight="400" text-anchor="middle" fill="#455D76">Ingress 负责路由  ·  Web BFF 负责会话、需求检查和接口聚合</text>
-<rect x="1168" y="172" width="340" height="92" rx="14" fill="#E8F0FF" stroke="#BDCFF6" stroke-width="1.5"/>
-<text x="1338.0" y="209" font-size="22" font-weight="700" text-anchor="middle" fill="#2458C6">站点访客</text>
-<text x="1338.0" y="239" font-size="17" font-weight="400" text-anchor="middle" fill="#455D76">仅访问已发布的站点域名</text>
+<rect x="424" y="172" width="1084" height="92" rx="14" fill="#E8F0FF" stroke="#BDCFF6" stroke-width="1.5"/>
+<text x="966.0" y="209" font-size="22" font-weight="700" text-anchor="middle" fill="#2458C6">HTTPS 入口  →  Go 接入服务</text>
+<text x="966.0" y="239" font-size="17" font-weight="400" text-anchor="middle" fill="#455D76">Ingress 负责路由  ·  Web BFF 负责会话、需求检查和接口聚合</text>
 <path d="M393 218H423" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)" marker-start="url(#m1)"/>
 <path d="M780 265V301" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
 <path d="M222 302H1140" stroke="#2458C6" fill="none" stroke-width="2" />
@@ -31,8 +28,6 @@
 <path d="M222 302V337" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
 <path d="M594 302V337" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
 <path d="M966 302V337" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
-<path d="M1427 265V309H1529V719H1509" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)" marker-start="url(#m2)"/>
-<text x="1447" y="287" font-size="14" font-weight="600" text-anchor="start" fill="#007467">HTTPS</text>
 <rect x="52" y="338" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="70" y="353" width="5" height="24" rx="2" fill="#2458C6" stroke="none" stroke-width="1.5"/>
 <text x="87" y="373" font-size="22" font-weight="700" text-anchor="start" fill="#132942">项目与模板服务</text>
@@ -90,10 +85,10 @@
 <text x="816" y="780" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">类型检查、构建、浏览器交互回归</text>
 <rect x="1168" y="650" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="1186" y="665" width="5" height="24" rx="2" fill="#007467" stroke="none" stroke-width="1.5"/>
-<text x="1203" y="685" font-size="22" font-weight="700" text-anchor="start" fill="#132942">站点分发与探测</text>
-<text x="1188" y="715" font-size="16" font-weight="600" text-anchor="start" fill="#007467">EdgeOne  +  按需探测任务</text>
-<text x="1188" y="752" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">边缘节点仅回源静态发布桶</text>
-<text x="1188" y="780" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">探测结果交由发布服务判断切流</text>
+<text x="1203" y="685" font-size="22" font-weight="700" text-anchor="start" fill="#132942">发布验证任务</text>
+<text x="1188" y="715" font-size="16" font-weight="600" text-anchor="start" fill="#007467">Job  ·  按需多地探测</text>
+<text x="1188" y="752" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">检查候选版本、回源与预热结果</text>
+<text x="1188" y="780" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">通过后由发布服务切换线上版本</text>
 <path d="M52 721H27V218H51" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
 <text x="34" y="640" font-size="14" font-weight="700" text-anchor="start" fill="#007467">SSE</text>
 <text x="52" y="850" font-size="22" font-weight="700" text-anchor="start" fill="#132942">数据归属与信任边界</text>
@@ -111,18 +106,46 @@
 <text x="816" y="938" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">独立来源、CSP、沙箱 iframe</text>
 <text x="816" y="966" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">只读已验证制品，不共享会话</text>
 <rect x="1168" y="871" width="340" height="118" rx="14" fill="#E2F3EE" stroke="none" stroke-width="1.5"/>
-<text x="1188" y="903" font-size="20" font-weight="700" text-anchor="start" fill="#007467">私有 COS · 发布桶</text>
-<text x="1188" y="938" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">仅发布服务写入静态制品</text>
-<text x="1188" y="966" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">EdgeOne 只读回源，源码不可达</text>
-<rect x="52" y="1019" width="1456" height="79" rx="14" fill="#132942" stroke="none" stroke-width="1.5"/>
-<text x="78" y="1052" font-size="20" font-weight="700" text-anchor="start" fill="white">全链路治理</text>
-<text x="78" y="1078" font-size="16" font-weight="400" text-anchor="start" fill="#A6CDFE">CAM 最小权限</text>
-<text x="377" y="1066" font-size="18" font-weight="500" text-anchor="start" fill="white">OpenTelemetry 链路追踪    /    Prometheus 指标    /    CLS 脱敏日志    /    告警与成本核算</text>
-<path d="M54 1144H105" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
-<text x="119" y="1150" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">同步调用</text>
-<path d="M251 1144H302" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
-<text x="317" y="1150" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">异步消息</text>
-<path d="M447 1144H498" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
-<text x="514" y="1150" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">独立数据通道</text>
-<text x="1506" y="1150" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">实线仅示主入口与推送，服务间交互见图 02。</text>
+<text x="1188" y="903" font-size="20" font-weight="700" text-anchor="start" fill="#007467">发布库 · 站点路由</text>
+<text x="1188" y="938" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">域名、线上版本、撤回状态</text>
+<text x="1188" y="966" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">发布服务写入，网关同步映射</text>
+<path d="M1509 417H1532V930H1509" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<path d="M1338 990V1004H1039V1089" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
+<text x="52" y="1040" font-size="23" font-weight="700" text-anchor="start" fill="#132942">发布后访问  /  作品站点</text>
+<text x="1008" y="1040" font-size="17" font-weight="400" text-anchor="end" fill="#455D76">站点网关独立扩容，访客请求不经过工作台。</text>
+<rect x="52" y="1060" width="1456" height="247" rx="18" fill="#E2F3EE" stroke="none" stroke-width="1.5"/>
+<rect x="78" y="1120" width="255" height="116" rx="14" fill="white" stroke="#A6D8CF" stroke-width="1.5"/>
+<text x="205.5" y="1157" font-size="21" font-weight="700" text-anchor="middle" fill="#132942">站点访客</text>
+<text x="205.5" y="1188" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">打开作品 HTTPS 链接</text>
+<rect x="492" y="1192" width="244" height="92" rx="14" fill="white" stroke="#A6D8CF" stroke-width="1.5"/>
+<text x="614.0" y="1229" font-size="21" font-weight="700" text-anchor="middle" fill="#132942">EdgeOne CDN</text>
+<text x="614.0" y="1260" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">命中缓存直接返回</text>
+<rect x="899" y="1090" width="280" height="187" rx="14" fill="white" stroke="#A6D8CF" stroke-width="1.5"/>
+<text x="1039.0" y="1127" font-size="21" font-weight="700" text-anchor="middle" fill="#132942">站点网关  /  K8s</text>
+<text x="1039.0" y="1158" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">按域名解析线上版本</text>
+<rect x="1245" y="1117" width="237" height="131" rx="14" fill="white" stroke="#A6D8CF" stroke-width="1.5"/>
+<text x="1363.5" y="1154" font-size="21" font-weight="700" text-anchor="middle" fill="#132942">私有 COS 发布桶</text>
+<text x="1363.5" y="1185" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">HTML、JS、CSS</text>
+<text x="205" y="1216" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">浏览器运行 React 应用</text>
+<text x="1039" y="1197" font-size="17" font-weight="400" text-anchor="middle" fill="#455D76">只读已发布制品</text>
+<text x="1039" y="1232" font-size="17" font-weight="400" text-anchor="middle" fill="#455D76">已撤回则返回 410</text>
+<text x="1363" y="1221" font-size="17" font-weight="400" text-anchor="middle" fill="#455D76">按版本隔离</text>
+<path d="M333 1150H898" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<text x="614" y="1135" font-size="17" font-weight="600" text-anchor="middle" fill="#007467">普通发布  ·  直接访问站点网关</text>
+<path d="M333 1203H358V1238H491" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<text x="421" y="1225" font-size="17" font-weight="600" text-anchor="middle" fill="#007467">全球发布</text>
+<path d="M736 1238H898" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<text x="817" y="1225" font-size="17" font-weight="600" text-anchor="middle" fill="#007467">未命中回源</text>
+<path d="M1179 1183H1244" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<rect x="52" y="1339" width="1456" height="79" rx="14" fill="#132942" stroke="none" stroke-width="1.5"/>
+<text x="78" y="1372" font-size="20" font-weight="700" text-anchor="start" fill="white">全链路治理</text>
+<text x="78" y="1398" font-size="16" font-weight="400" text-anchor="start" fill="#A6CDFE">CAM 最小权限</text>
+<text x="377" y="1386" font-size="18" font-weight="500" text-anchor="start" fill="white">OpenTelemetry 链路追踪    /    Prometheus 指标    /    CLS 脱敏日志    /    告警与成本核算</text>
+<path d="M54 1464H105" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<text x="119" y="1470" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">同步调用</text>
+<path d="M251 1464H302" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
+<text x="317" y="1470" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">异步消息</text>
+<path d="M447 1464H498" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<text x="514" y="1470" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">独立数据通道</text>
+<text x="1506" y="1470" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">访问箭头表示请求方向，响应沿原路返回。</text>
 </svg>

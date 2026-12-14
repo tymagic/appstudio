@@ -45,6 +45,17 @@ npm start
 
 参见[正式版架构与技术选型总览](production/README.md#正式版架构与技术选型总览)和[智能体执行与恢复设计](production/README.md#智能体执行与恢复)。本文的界面和交互说明均对应演示版。截图来自本地 Playwright 验收，模型响应和跨地区探测使用测试数据。
 
+## 初始化与首次访问
+
+| 触发时机 | Demo 实际行为 |
+| --- | --- |
+| 启动服务 | [server.mjs](server.mjs) 打开 SQLite，建表并补齐版本记录。同一进程分别监听工作台与作品站点端口。 |
+| 打开工作台 | [app.js](app.js#L2029) 请求 `/api/session`。首次访问设置匿名 Cookie，随后按 URL 进入首页或已有项目。 |
+| 首次提交生成 | [生成接口](server.mjs#L1262) 在事务中预留用量并创建项目，初始版本号为 0。提交成功后启动生成。打开首页不会创建空项目。 |
+| 打开已发布作品 | [站点入口](server.mjs#L959) 校验发布状态。[浏览器运行时](runtime.js) 从 `/s/{id}` 加载入口，再请求 `/data/{id}` 获取快照。生成的 React 应用在隔离页面中启动，按项目读取当前浏览器保存的状态。 |
+
+发布使用共享站点服务，每个作品拥有独立链接。默认不为作品开通后端或数据库。正式版的[站点访问链路](production/README.md#发布后的站点访问)单独说明普通发布和全球发布。
+
 ## 代码目录
 
 演示版从 [server.mjs](server.mjs) 启动，浏览器从 [index.html](index.html) 加载 [app.js](app.js)。下面按用途列出主要文件。正式版的[微服务部署图](production/service-architecture.svg)和[交互时序图](production/service-interaction.svg)描述目标架构。
@@ -113,8 +124,10 @@ flowchart LR
   TS -.编译诊断.-> Engine
   Browser -.交互失败.-> Engine
   API --> Preview[隔离预览]
-  API --> Site[独立源站快照]
-  Site -.可选.-> CDN[EdgeOne]
+  API -->|发布已验证版本| DB
+  Visitor[站点访客] -->|打开作品链接| Site[同一 Node 进程的独立站点端口]
+  Site -->|读取 published 快照| DB
+  Site --> Runtime[浏览器加载运行时与隔离页面]
 ```
 
 **验证容器为什么可以断网编译？** 构建镜像时已经装好 TypeScript、React 类型声明和 Chromium，React 运行时代码也已打包。验证时，工作台通过同一台主机上的 Unix 套接字传入源码和验收步骤。容器使用本地依赖编译，再在浏览器里执行点击等操作并核对结果。这个过程无需联网安装依赖，也不允许生成的代码访问外部 API。混元请求和站点发布由容器外的服务处理。

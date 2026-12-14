@@ -193,8 +193,8 @@
 <text x="780.5" y="2145" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">全球发布时验证 EdgeOne 回源、预热和多地探测结果。未配置的步骤标记为跳过。</text>
 <path d="M1444 2204H117" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
 <rect x="1441" y="2201" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
-<rect x="549.0" y="2174" width="463.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="780.5" y="2193" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">验证通过后切换 published。仅源站发布时返回源站地址。</text>
+<rect x="528.0" y="2174" width="505.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="780.5" y="2193" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">验证通过后切换 published。返回作品链接，访问链路见图 01。</text>
 <path d="M1444 2252H117" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
 <rect x="1441" y="2249" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
 <rect x="490.0" y="2222" width="581.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
