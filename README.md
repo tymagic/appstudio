@@ -160,6 +160,10 @@ flowchart LR
 
 ### 单 Agent 交互时序
 
+点击「正在制定实现方案」可展开默认收起的规划卡。标题、流程摘要和验收步骤随完整字段到达而更新。卡片不展示内部推理、原始模型流或填写值。
+
+引擎先在本地统一全角分隔符、箭头和摘要换行。若已收到工程但规划仍无效，保留源码，单独请求模型修正规划。校正与后续代码修复共用三轮预算。禁止删除已有验收或替换明确的成功目标，修正后仍需编译与浏览器验证。能力拒绝不会触发格式重试。
+
 Demo 使用一个 Agent。首轮调用混元时，Agent 根据[角色提示词](ROLE-PROMPTS.md)规划页面与交互、生成源码并定义验收步骤。验证沙箱负责编译和浏览器测试。需要模型修复时，同一个 Agent 根据诊断再次调用混元。
 
 ```mermaid
@@ -304,7 +308,7 @@ REPAIR_002 | 补丁无法唯一定位，未应用修改 | Patch ranges overlap o
 TEMPLATE_001 | 发现疑似密钥或密码，请从源码或模板信息中移除后再试。 | Remove possible credentials from the source or template fields. | server.mjs · 模板凭据检测
 TEMPLATE_002 | 个人模板已达 20 个，请先移除不再需要的模板。 | Remove an unused template before adding another. | server.mjs · 个人模板容量
 PLAN_001 | 需求需要额外的数据或权限，请先说明可用的数据和允许的实现方式。 | Specify available data and allowed capabilities. | engine.mjs · 规划范围
-PLAN_002 | 模型返回的计划或验收步骤不完整，已停止构建。 | Invalid plan or acceptance step. Build stopped. | engine.mjs · validatePlan
+PLAN_002 | 规划或验收步骤仍不完整，请查看诊断后重试。 | Plan or acceptance steps incomplete. Check diagnostics and retry. | engine.mjs · validatePlan
 AUTH_001 | 请用原浏览器和工作台地址打开项目 | Open the project in the original browser at the studio address. | server.mjs · Cookie、Origin、项目归属
 SAFE_001 | 请移除不支持的操作或依赖 | Remove unsupported operations or dependencies. | engine.mjs / queue.mjs · 沙箱策略
 SITE_001 | 链接已下线，请重新发布 | This site is offline. Publish it again. | server.mjs · published 快照

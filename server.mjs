@@ -363,7 +363,10 @@ async function generate(
     cancelled()
     if (extra.check) log[0].check = extra.check
     if (extra.generatedTitle) log[0].generatedTitle = extra.generatedTitle
-    log.push({ role, text, at: Date.now(), ...extra })
+    // 流式规划共用一条时间线记录，避免每个字段新增一个步骤。
+    const card = extra.phase === 'planning' && log.find((x) => x.phase === 'planning')
+    if (card) Object.assign(card, { role, text, ...extra })
+    else log.push({ role, text, at: Date.now(), ...extra })
     run('UPDATE runs SET log=? WHERE id=?', JSON.stringify(log), key)
     emit({ role, text, ...extra })
     console.log(JSON.stringify({ ts: Date.now(), trace: key.slice(0, 12), role, step: log.length }))
@@ -415,6 +418,7 @@ async function generate(
             : prefix
               ? '混元 Hy4 Flash · 续写代码'
               : '混元 Hy4 Flash · 正在制定实现方案',
+          !round && !prefix ? { phase: 'planning' } : {},
         )
         pending = true
         const u = await streamModel({

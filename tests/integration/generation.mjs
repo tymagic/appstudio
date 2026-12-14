@@ -241,3 +241,51 @@ const navStep = navigationCheck(
 assert.equal(navStep[2], 'heading')
 await buildApp(nav, navStep, true)
 console.log('PASS navigation assertion requires a new matching heading')
+
+// 规划修复不能重写项目、丢失验收目标或额外申请调用次数。
+async function planCase(header, answers, rounds) {
+  return engineer({
+    input: requestData('接龙', null, null),
+    event() {},
+    emit() {},
+    signal: new AbortController().signal,
+    async call(messages, round, send) {
+      rounds.push(round)
+      if (!round) send(header + '\n@@App.tsx\n' + signup['App.tsx'] + '\n@@style.css\n' + signup['style.css'])
+      else {
+        assert(!messages[1].content.includes('function App'))
+        send(answers[round - 1])
+      }
+    },
+  })
+}
+const planHeader = '接龙\n填写后提交\n@@check ' + path + '|接龙成功'
+const malformed = '接龙\n' + '摘要'.repeat(90) + '\n@@check ' + path + '|接龙成功'
+const repairedRounds = []
+const repairedPlan = await planCase(
+  malformed,
+  ['接龙\n填写后提交', planHeader.replace('接龙成功', '完成'), planHeader],
+  repairedRounds,
+)
+assert.deepEqual(repairedRounds, [0, 1, 2, 3])
+assert.deepEqual(repairedPlan.files, signup)
+const localRounds = []
+await planCase(
+  planHeader
+    .replace('@@check ', '  @@check：')
+    .replaceAll('>', ' → ')
+    .replace('|', '｜')
+    .replace('填写后提交', '填写后\n提交'),
+  [],
+  localRounds,
+)
+assert.deepEqual(localRounds, [0])
+const failedRounds = []
+await assert.rejects(planCase(malformed, Array(3).fill('接龙\n提交'), failedRounds), /验收目标/)
+assert.deepEqual(failedRounds, [0, 1, 2, 3])
+const blockedRounds = []
+await assert.rejects(planCase('@@blocked', [], blockedRounds), /超出当前能力/)
+assert.deepEqual(blockedRounds, [0])
+console.log(
+  'PASS plan normalization, bounded repair, unchanged files, protected checks and capability rejection',
+)

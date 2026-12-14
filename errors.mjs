@@ -60,8 +60,8 @@ export const catalog = [
   [
     'PLAN_002',
     /规划格式无效/,
-    '模型返回的计划或验收步骤不完整，已停止构建。',
-    'Invalid plan or acceptance step. Build stopped.',
+    '规划或验收步骤仍不完整，请查看诊断后重试。',
+    'Plan or acceptance steps incomplete. Check diagnostics and retry.',
     'engine.mjs · validatePlan',
   ],
   [

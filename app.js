@@ -634,6 +634,47 @@ function drawQueue(s) {
   })
 }
 const expanded = new Map()
+// 按任务保留用户展开状态，进度刷新时不自动打开。
+function renderPlan(row, ev, r) {
+  const key = 'plan:' + r.trace
+  const active = !ev.planComplete && r.status === '进行中'
+  const label = ev.planComplete
+    ? '方案已生成'
+    : !active
+      ? '规划已中断'
+      : ev.planIssue
+        ? '待校正规划格式'
+        : '正在制定实现方案'
+  const toggle = el(row, 'button', '规划 · 混元 Hy4 Flash · ' + label, null, 'planToggle')
+  toggle.classList.toggle('working', active)
+  const body = el(row, 'div', undefined, null, 'planBody')
+  body.id = 'plan-' + r.trace
+  toggle.setAttribute('aria-controls', body.id)
+  const show = (open) => {
+    body.hidden = !open
+    toggle.setAttribute('aria-expanded', String(open))
+  }
+  show(expanded.get(key) ?? false)
+  toggle.onclick = () => {
+    expanded.set(key, body.hidden)
+    show(body.hidden)
+  }
+  if (ev.planTitle) el(body, 'strong', ev.planTitle)
+  if (ev.planSummary) el(body, 'div', ev.planSummary)
+  if (ev.planActions) {
+    el(body, 'small', '验收步骤')
+    const list = el(body, 'ol')
+    for (const action of ev.planActions) el(list, 'li', action)
+    el(body, 'div', '预期显示「' + ev.planExpected + '」')
+  }
+  if (active)
+    el(
+      body,
+      'small',
+      ev.planIssue ||
+        (!ev.planTitle ? '等待模型返回方案…' : !ev.planSummary ? '正在整理页面流程…' : '正在核对验收步骤…'),
+    )
+}
 function historyRun(chat, r) {
   const events = JSON.parse(r.log).filter((e) => !r.failure || !/^已用 [0-9]+ Tokens$/.test(e.text)),
     user = events[0]
@@ -673,7 +714,8 @@ function historyRun(chat, r) {
     const row = el(steps, 'div', undefined, null, 'event')
     el(row, 'b', labels[ev.role] || '团队协调')
     if (ev.at) el(row, 'small', ' · ' + new Date(ev.at).toLocaleTimeString('zh-CN'))
-    el(row, 'div', ev.role + ' · ' + ev.text)
+    if (ev.phase === 'planning') renderPlan(row, ev, r)
+    else el(row, 'div', ev.role + ' · ' + ev.text)
   }
 }
 function workspace(pid) {

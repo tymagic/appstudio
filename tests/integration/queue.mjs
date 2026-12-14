@@ -32,7 +32,11 @@ global.fetch=async(url,opts)=>{
  const enc=new TextEncoder(),i=content.indexOf('@@Panel.tsx')
  const packet=(v,u)=>enc.encode('data: '+JSON.stringify({usage:u,choices:[{delta:{content:v}}]})+nl+nl)
  return new Response(new ReadableStream({start(c){
- c.enqueue(packet(content.slice(0,i)))
+ if(data.prefix)c.enqueue(packet(content.slice(0,i)))
+ else {
+ c.enqueue(packet('演示'+nl))
+ setTimeout(()=>c.enqueue(packet(content.slice(3,i))),1400)
+ }
  setTimeout(()=>{c.enqueue(packet(content.slice(i),{prompt_tokens:202,completion_tokens:50}));c.enqueue(enc.encode('data: [DONE]'+nl+nl));c.close()},data.prefix?1000:4400)
  }}))
  }
@@ -282,11 +286,21 @@ try {
   await page.waitForSelector('.queueRow')
   await ui('暂停队列')
   await page.waitForSelector('[aria-label=恢复队列]')
+  const plan = page.locator('.timeline.busy .planToggle')
+  await page.waitForSelector('.timeline.busy .planBody strong', { state: 'attached' })
+  assert.equal(await plan.getAttribute('aria-expanded'), 'false')
+  await plan.click()
+  await page.waitForSelector('.timeline.busy .planBody strong')
+  assert.match(await plan.innerText(), /正在制定实现方案/)
   await page.waitForFunction(
     () => document.querySelector('.timeline.busy summary')?.textContent.includes('正在编写 App.tsx'),
     null,
     { timeout: 8000 },
   )
+  await plan.filter({ hasText: '方案已生成' }).waitFor({ timeout: 3000 })
+  assert.equal(await plan.getAttribute('aria-expanded'), 'true')
+  assert.match(await page.locator('.timeline.busy .planBody').innerText(), /交互验收/)
+  await plan.click()
   await coverage.checkpoint(page)
   await page.reload()
   await page.waitForFunction(
@@ -294,6 +308,7 @@ try {
     null,
     { timeout: 3500 },
   )
+  assert.equal(await plan.getAttribute('aria-expanded'), 'false')
   // 刷新后从任务日志恢复初始化记录，当前阶段仍以最新的代码事件为准。
   const steps = await page.locator('.timeline.busy .event').allTextContents()
   assert.match(steps[0], /^系统.*初始化.*需求安全范围/)
