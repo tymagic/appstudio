@@ -246,6 +246,18 @@ test('续修保留验收结果中的分隔符并优先读取结构化路径', ()
 })
 
 import { parseActions, mayStartInForm } from '../../acceptance.mjs'
+test('按键与滑动采用限定方向，拒绝任意快捷键与空参数', () => {
+  const actions = parseActions('前往>按:向右>滑动：上>按键:ArrowDown')
+  assert.deepEqual(
+    actions.map((a) => a.kind),
+    ['点击', '按键', '滑动', '按键'],
+  )
+  assert.deepEqual(
+    actions.slice(1).map((a) => a.name),
+    ['Right', 'Up', 'Down'],
+  )
+  for (const item of ['按:Ctrl+L', '滑动:', '按键:Enter', '按:任意']) assert.equal(parseActions(item), null)
+})
 test('选择和填写共享协议，末步须点击，不得忽略指定操作', () => {
   const check = ['新建表单>选择：类别＝示例>点击:保存', '已保存']
   assert.equal(parseActions(check[0])[1].value, '示例')

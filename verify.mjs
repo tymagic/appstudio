@@ -419,6 +419,7 @@ function compile(files) {
   delete sources.smoke
   delete sources.autoRepair
   delete sources.steps
+  delete sources.inputs
   const names = Object.keys(sources).filter((n) => n !== 'style.css')
   const multi = names.length > 1
   if (
@@ -773,6 +774,88 @@ async function controlsHint(frame) {
 
 // 交互诊断与构建错误分开传递，避免依据应用生成的报错文案放行。
 class InteractionMismatch extends Error {}
+// 只观察业务区域，焦点、滚动和页面外的提示文字都不能代替操作结果。
+function surface(frame) {
+  return frame.locator('[data-interactive]:visible, [role="grid"]:visible').first()
+}
+async function snapshotSurface(area) {
+  if (!(await area.isVisible())) throw new InteractionMismatch('没有可见的交互区域')
+  return area.evaluate(
+    (el) =>
+      JSON.stringify([
+        el.innerText,
+        Array.from(
+          el.querySelectorAll(
+            '[aria-selected],[aria-checked],[aria-valuenow],input,select,img,[role=gridcell]',
+          ),
+        )
+          .slice(0, 300)
+          .map((n) => [
+            n.getAttribute('aria-selected'),
+            n.getAttribute('aria-checked'),
+            n.getAttribute('aria-valuenow'),
+            n.value,
+            n.checked,
+            n.getAttribute('src'),
+            n.getAttribute('aria-label'),
+          ]),
+      ]),
+    undefined,
+    { timeout: 900 },
+  )
+}
+// 触控通过 Chromium 发出真实触点，浏览器自行决定触发 pointer、touch 或页面滚动。
+async function performMotion(frame, action) {
+  const page = frame.page()
+  if (action.kind === '按键') {
+    await page.keyboard.press('Arrow' + action.name)
+  } else {
+    const area = surface(frame)
+    await area.scrollIntoViewIfNeeded({ timeout: 1100 })
+    const box = await area.boundingBox({ timeout: 900 })
+    if (!box) throw new InteractionMismatch('触控区域不可见')
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2
+    const dx = ({ Right: 1, Left: -1 }[action.name] || 0) * Math.min(box.width * 0.32, 90)
+    const dy = ({ Down: 1, Up: -1 }[action.name] || 0) * Math.min(box.height * 0.32, 90)
+    const session = await page.context().newCDPSession(page)
+    try {
+      for (const t of [0, 0.45, 1])
+        await session.send('Input.dispatchTouchEvent', {
+          type: t ? 'touchMove' : 'touchStart',
+          touchPoints: [{ x: x + t * dx, y: y + t * dy }],
+        })
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    } finally {
+      await session.detach()
+    }
+  }
+  await page.waitForTimeout(100)
+}
+// 从用户需求和实际界面独立获得输入承诺，避免模型只验证重置按钮。各输入方式单独判定。
+async function auditInputs(frame, inputs) {
+  const area = surface(frame)
+  const visible = await frame.locator('body').innerText({ timeout: 1000 })
+  const required = new Set(inputs)
+  if (/方向键|箭头键/.test(visible)) required.add('按键')
+  if (/滑动|滑屏|轻扫|左右滑/.test(visible)) required.add('滑动')
+  if (!required.size) return
+  if (!(await area.isVisible())) throw new InteractionMismatch('未找到可验证的交互区域，请手动确认输入方式')
+  const results = []
+  for (const kind of required) {
+    let changed = false
+    for (const name of ['Left', 'Right', 'Up', 'Down']) {
+      const before = await snapshotSurface(area)
+      await performMotion(frame, { kind, name })
+      if (before !== (await snapshotSurface(area))) {
+        changed = true
+        break
+      }
+    }
+    results.push({ kind, changed })
+  }
+  return results
+}
 async function checkInteraction(frame, files, compiled) {
   if (files.smoke) {
     const [path, expected] = files.smoke
@@ -820,6 +903,9 @@ async function checkInteraction(frame, files, compiled) {
         ? frame.getByText(/^(确认订单|订单确认)$/)
         : frame.getByText(expected))
     ).filter({ visible: true })
+    const compareRegion = expected === '区域变化'
+    let beforeRegion,
+      groupChanged = false
     let baseline = await outcome.count()
     let sample
     if (
@@ -830,7 +916,14 @@ async function checkInteraction(frame, files, compiled) {
       throw new InteractionMismatch('验收结果在操作前已存在，请使用操作后新增的状态')
     for (const [i, action] of actions.entries()) {
       try {
-        if (action.kind !== '点击') {
+        const motion = action.kind === '按键' || action.kind === '滑动'
+        if (compareRegion && (motion || i === actions.length - 1)) {
+          if (!motion || actions[i - 1]?.kind !== action.kind) groupChanged = false
+          beforeRegion = await snapshotSurface(surface(frame))
+        }
+        if (action.kind === '按键' || action.kind === '滑动') {
+          await performMotion(frame, action)
+        } else if (action.kind !== '点击') {
           const selected = await fillControl(frame, action)
           if (selected && !sample) sample = selected
         } else {
@@ -847,15 +940,27 @@ async function checkInteraction(frame, files, compiled) {
           }
           await target.click({ timeout: 2000 })
         }
+        if (compareRegion && (motion || i === actions.length - 1)) {
+          // 连续反向操作可能回到起点，记录中间变化。点击允许异步更新后再判定。
+          if (!motion) await frame.page().waitForTimeout(180)
+          if (beforeRegion !== (await snapshotSurface(surface(frame)))) groupChanged = true
+          if (!groupChanged && (!motion || actions[i + 1]?.kind !== action.kind)) {
+            if (action.kind === '点击') compiled.actionFailure = '点击后交互区域未变化'
+            throw new InteractionMismatch(action.kind + '后交互区域未变化')
+          }
+        }
         executed.push(action.text)
-      } catch {
+      } catch (error) {
+        if (error instanceof InteractionMismatch) throw error
         throw new InteractionMismatch(
           '未能操作 ' + action.name + '（第 ' + (i + 1) + ' 步）' + (await controlsHint(frame)),
         )
       }
     }
     if (executed.join('>') !== path) compiled.executedPath = executed.join('>')
-    if (!heading && actions.length === 1) await finishLegacyForm(frame, click, expected)
+    if (compareRegion) return
+    if (!heading && actions.length === 1 && actions[0].kind === '点击')
+      await finishLegacyForm(frame, click, expected)
     await outcome
       .nth(baseline)
       .waitFor({ timeout: 2400 })
@@ -883,32 +988,41 @@ async function verify(files) {
     timeout: 9000,
   })
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, offline: true })
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      offline: true,
+      hasTouch: true,
+    })
     const errors = []
     page.on('pageerror', (err) => errors.push(err.message.slice(0, 160)))
     await page.route('**/*', (route) => route.abort())
-    await page.setContent('<iframe sandbox="allow-scripts" style="width:390px;height:844px"></iframe>')
-    await page.evaluate(
-      ({ html, compiled }) =>
-        new Promise((resolve) => {
-          const f = document.querySelector('iframe')
-          f.onload = () => {
-            const c = new MessageChannel()
-            f.contentWindow.postMessage(compiled, '*', [c.port2])
-            resolve()
-          }
-          f.srcdoc = html
-        }),
-      { html: shell(), compiled },
-    )
-    const frame = page.frames()[1]
-    await frame
-      .locator('#root > *')
-      .first()
-      .waitFor({ timeout: 3000 })
-      .catch(() => {
-        throw Error(errors[0] || 'App 未渲染')
-      })
+    async function mount() {
+      await page.setContent('<iframe sandbox="allow-scripts" style="width:390px;height:844px"></iframe>')
+      await page.evaluate(
+        ({ html, compiled }) =>
+          new Promise((resolve) => {
+            const f = document.querySelector('iframe')
+            f.onload = () => {
+              const c = new MessageChannel()
+              f.contentWindow.postMessage(compiled, '*', [c.port2])
+              resolve()
+            }
+            f.srcdoc = html
+          }),
+        { html: shell(), compiled },
+      )
+      const frame = page.frames()[1]
+      await frame
+        .locator('#root > *')
+        .first()
+        .waitFor({ timeout: 3000 })
+        .catch(() => {
+          throw Error(errors[0] || 'App 未渲染')
+        })
+      if (/\b(?:keydown|keyup|onKeyDown|onKeyUp)\b/.test(compiled.js)) await page.locator('iframe').focus()
+      return frame
+    }
+    const frame = await mount()
     if (files.steps?.length) {
       for (const [action, text] of files.steps) {
         const el = frame.getByText(text, { exact: action !== 'prefix' }).first()
@@ -934,6 +1048,31 @@ async function verify(files) {
       !(await frame.locator('canvas,svg').count())
     )
       throw Error('页面为空')
+    // 副路径在新 iframe 验证，主路径点击或重置不能替它制造成功结果。
+    if (
+      !files.steps &&
+      (files.inputs?.length ||
+        Object.values(files).some(
+          (src) => typeof src === 'string' && /方向键|箭头键|滑动|滑屏|轻扫|左右滑/.test(src),
+        ))
+    ) {
+      try {
+        const results = await auditInputs(await mount(), files.inputs || [])
+        if (results) {
+          compiled.inputResults = results
+          const missing = results.filter((x) => !x.changed).map((x) => x.kind)
+          if (missing.length)
+            compiled.interactionWarning = [missing.join('、') + '未改变交互区域', compiled.interactionWarning]
+              .filter(Boolean)
+              .join(' · ')
+        }
+      } catch (error) {
+        if (!(error instanceof InteractionMismatch) && error.name !== 'TimeoutError') throw error
+        compiled.interactionWarning ||=
+          error instanceof InteractionMismatch ? error.message : '未能完成输入方式复验'
+      }
+      if (errors.length) throw Error(errors[0])
+    }
     return compiled
   } finally {
     await browser.close()

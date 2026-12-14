@@ -709,3 +709,64 @@ for (const snippet of [
     /App.tsx:1:\d+ · 沙箱不支持浏览器接口/,
   )
 console.log('PASS local label edit, large-project patch, business identifiers and browser-only checks')
+
+// 多通道交互用翻页器做回归，避免将流程写成某一款应用的专用规则。
+const deckSource = `function App(){
+  const [n,set]=React.useState(1)
+  React.useEffect(()=>{
+    const key=(e:KeyboardEvent)=>{if(e.key==='ArrowRight')set(v=>v+1)}
+    window.addEventListener('keydown',key)
+    return ()=>window.removeEventListener('keydown',key)
+  },[])
+  return <main><p>方向键或滑动切换</p><section data-interactive style={{touchAction:'none',height:180}}>第{n}页</section><button onClick={()=>set(1)}>重置</button></main>
+}`
+const addGesture = {
+  file: 'App.tsx',
+  old: '<section data-interactive',
+  new: '<section onPointerUp={()=>set(v=>v+1)} data-interactive',
+}
+async function reviewDeck(patch) {
+  const calls = []
+  const response = [
+    '画册',
+    '左右滑动或方向键翻页',
+    '@@check 按:向右>滑动:向左|区域变化',
+    '@@App.tsx',
+    deckSource,
+    '@@style.css',
+    'section{padding:8px}',
+  ].join('\n')
+  const result = await engineer({
+    input: requestData('做一个能左右滑动的相册，支持方向键', null, null),
+    signal: new AbortController().signal,
+    event() {},
+    emit() {},
+    async call(messages, round, send) {
+      calls.push(round)
+      if (!round) return send(response)
+      const report = JSON.parse(messages[1].content)
+      assert.deepEqual(report.requiredInputs, ['按键', '滑动'])
+      assert.match(report.diagnostic, /滑动无响应/)
+      send(JSON.stringify([patch]))
+    },
+  })
+  assert.deepEqual(calls, [0, 1])
+  return result
+}
+const fixedDeck = await reviewDeck(addGesture)
+assert.equal(fixedDeck.interactionPending, undefined)
+assert.match(fixedDeck.files['App.tsx'], /onPointerUp/)
+assert.equal(fixedDeck.artifact.inputResults, undefined)
+const brokenDeck = await reviewDeck({
+  ...addGesture,
+  new: '<section onPointerUp={()=>unknownVariable()} data-interactive',
+})
+assert.equal(brokenDeck.interactionPending, true)
+assert.equal(brokenDeck.files['App.tsx'], deckSource)
+assert.ok(brokenDeck.artifact.js)
+const clickFailure = await buildForDelivery(
+  files('function App(){return <section data-interactive><button>下一页</button></section>}'),
+  ['下一页', '区域变化'],
+)
+assert.match(clickFailure.interactionWarning, /点击后交互区域未变化/)
+console.log('PASS keyboard and touch contracts, click state, isolated repair and rollback')

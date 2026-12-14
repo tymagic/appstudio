@@ -228,6 +228,13 @@ export function render(app, key, parent) {
         frame.pick = cb
         port1.postMessage({ x, y, w, h })
       }
+      // 独立发布页的首个方向键必须送入沙箱。工作台及已获得焦点的表单不抢焦点。
+      if (
+        parent.classList.contains('public') &&
+        document.activeElement === document.body &&
+        /\b(?:keydown|keyup|onKeyDown|onKeyUp)\b/.test(app.artifact.js)
+      )
+        frame.focus({ preventScroll: true })
       frame.contentWindow.postMessage({ ...app.artifact, storage }, '*', [port2])
     }
     frame.src = (window.previewHost || location.origin) + '/frame'

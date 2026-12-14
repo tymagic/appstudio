@@ -38,15 +38,15 @@ export function buildApp(files, smoke = null, autoRepair = false, steps = null, 
     return artifact
   })
 }
-export function buildForDelivery(files, smoke, onCorrection, { autoRepair = true } = {}) {
+export function buildForDelivery(files, smoke, onCorrection, { autoRepair = true, inputs = [] } = {}) {
   validateFiles(files)
-  return runChecks({ ...files }, smoke, autoRepair, null, onCorrection)
+  return runChecks({ ...files }, smoke, autoRepair, null, onCorrection, inputs)
 }
 // 验证器只可修正既有文件；每次类型修正后重新检查，限制循环次数以免无限重试。
-async function runChecks(files, smoke, autoRepair, steps, onCorrection) {
+async function runChecks(files, smoke, autoRepair, steps, onCorrection, inputs = []) {
   const correctedFiles = {}
   for (let i = 0; i < 4; i++) {
-    const result = await verifyOnce(files, smoke, autoRepair, steps)
+    const result = await verifyOnce(files, smoke, autoRepair, steps, inputs)
     if (!result.typeFixes) return Object.keys(correctedFiles).length ? { ...result, correctedFiles } : result
     if (!autoRepair || i === 3) throw Error('构建失败 · 本地类型修复未收敛')
     const changes = Object.entries(result.typeFixes).map(([file, code]) => ({
@@ -66,9 +66,9 @@ async function runChecks(files, smoke, autoRepair, steps, onCorrection) {
     }
   }
 }
-function verifyOnce(files, smoke, autoRepair, steps) {
+function verifyOnce(files, smoke, autoRepair, steps, inputs) {
   validateFiles(files)
-  files = { ...files, smoke, autoRepair, steps }
+  files = { ...files, smoke, autoRepair, steps, inputs }
   return new Promise((resolve, reject) => {
     const fail = () => reject(Error('验证容器繁忙或超时，已保留原版本'))
     function finish(raw) {
