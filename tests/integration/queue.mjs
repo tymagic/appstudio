@@ -8,6 +8,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 import { DatabaseSync } from 'node:sqlite'
+// 验证器单次最多等待 28 秒，续修还会做预检和复验。按完成状态返回，不固定休眠。
+const buildWait = 35000
 const dir = mkdtempSync(join(tmpdir(), 'studio-test-')),
   db = join(dir, 'test.db'),
   origin = 'http://127.0.0.1:3658'
@@ -375,7 +377,7 @@ try {
   await page.waitForFunction(
     () => document.querySelectorAll('#history .timeline.passed').length === 3,
     null,
-    { timeout: 20000 },
+    { timeout: buildWait },
   )
   console.log('PASS region drag, suggestion, custom prompt and scoped submission')
   await ui('并排')
@@ -442,7 +444,9 @@ try {
   assert.doesNotMatch(await page.locator('.failureDetail').last().innerText(), /¥|预计|免费额度|折合|用量/)
   await ui('继续修复 · 20 次')
   await page
-    .waitForFunction(() => document.querySelectorAll('.versionRow').length === 7, null, { timeout: 12000 })
+    .waitForFunction(() => document.querySelectorAll('.versionRow').length === 7, null, {
+      timeout: 2 * buildWait,
+    })
     .catch((err) => {
       const d = new DatabaseSync(db)
       console.log(
@@ -475,7 +479,7 @@ try {
   await page.fill('#prompt', '制作排班日历')
   await page.click('#send')
   await page.locator('.generationDialog .primary').click()
-  await page.waitForSelector('.timeline.review', { timeout: 25000 })
+  await page.waitForSelector('.timeline.review', { timeout: buildWait })
   await page.reload()
   await page.waitForSelector('.timeline.review')
   const currentId = page.url().split('#')[1]
@@ -506,7 +510,7 @@ try {
   await page.fill('#prompt', '换成绿色按钮')
   await page.click('#send')
   await page.locator('.generationDialog .primary').click()
-  await page.waitForSelector('.timeline.passed', { timeout: 25000 })
+  await page.waitForSelector('.timeline.passed', { timeout: buildWait })
   assert.equal(await page.locator('.versionRow').count(), 2)
   console.log(
     'PASS unconfirmed interaction saved, previewed, published, queue unblocked and next version verified',
