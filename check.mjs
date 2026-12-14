@@ -109,7 +109,14 @@ function verifyOnce(files, smoke, autoRepair, steps, inputs, preflight = false) 
     } else if (process.platform === 'win32' && process.env.BIND !== '0.0.0.0') {
       const c = spawn(process.execPath, ['verify.mjs'], {
         timeout: 26000,
-        env: { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, PATH: process.env.PATH },
+        // 仅传递运行浏览器需要的环境项，避免模型凭据进入验证进程。
+        env: {
+          SystemRoot: process.env.SystemRoot,
+          TEMP: process.env.TEMP,
+          TMP: process.env.TMP,
+          PATH: process.env.PATH,
+          EDGE_PATH: process.env.EDGE_PATH,
+        },
       })
       let raw = ''
       c.stdout.setEncoding('utf8')

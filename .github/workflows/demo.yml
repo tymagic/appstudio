@@ -36,7 +36,18 @@ jobs:
         run: npm run build
       - name: Check committed runtime bundles
         run: git diff --exit-code --stat -- dist/
-      - name: Verify demo with simulated model calls and real Edge
+      - name: Check isolated compilation and browser launch
+        run: |
+          $browser = @(
+            "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+            "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
+            "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"
+          ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (!$browser) { throw "No supported browser found" }
+          $env:EDGE_PATH = $browser
+          "EDGE_PATH=$browser" >> $env:GITHUB_ENV
+          node --input-type=module -e "import {buildApp} from './check.mjs'; await buildApp({'App.tsx':'function App(){return <button>Demo</button>}', 'style.css':'body{color:red}'})"
+      - name: Verify demo with simulated model calls and browser
         run: npm run check
       - name: Save coverage summary
         if: always()
