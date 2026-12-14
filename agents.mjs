@@ -1,4 +1,5 @@
 // 校验旧版结构化工程，供历史项目预览与迁移使用。新建工程的源码生成逻辑在 engine.mjs。
+export const MAX_REPAIRS = 20
 export const data = {
   gallery: {
     title: '光影之间',

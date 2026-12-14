@@ -423,7 +423,7 @@ try {
   await page.reload()
   await page.waitForSelector('.failureDetail')
   assert.doesNotMatch(await page.locator('.failureDetail').last().innerText(), /¥|预计|免费额度|折合|用量/)
-  await ui('继续修复 · 3 次')
+  await ui('继续修复 · 20 次')
   await page
     .waitForFunction(() => document.querySelectorAll('.versionRow').length === 7, null, { timeout: 12000 })
     .catch((err) => {

@@ -12,7 +12,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createHmac, createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { isIPv4 } from 'node:net'
-import { verifier, encode } from './agents.mjs'
+import { MAX_REPAIRS, verifier, encode } from './agents.mjs'
 const e = process.env,
   port = Number(e.PORT || 3000),
   publicPort = Number(e.PUBLIC_PORT || 4000),
@@ -67,6 +67,7 @@ const ready =
   apiKey &&
   (hy ? [pi, po] : [pi, po, daily]).every((x) => Number.isFinite(x) && x > 0)
 const price = (i, o) => Math.ceil(i * pi + o * po)
+const repairBudget = MAX_REPAIRS * price(50000, 2500)
 function check(ok, msg) {
   if (!ok) throw Error(msg)
 }
@@ -223,7 +224,7 @@ function quote(owner, b, project) {
         )
       : mock.messages(prompt, base, plan)
   const bytesIn = Buffer.byteLength(JSON.stringify(input)) + 1024
-  const rounds = ai ? 4 : 1
+  const rounds = ai ? 1 + MAX_REPAIRS : 1
   const n = ai ? bytesIn + 14500 : bytesIn
   check(!ai || n <= 53000, '上下文过长，请精简项目')
   check(b.nonce == null || (typeof b.nonce === 'string' && b.nonce.length === 48), '无效请求')
@@ -240,7 +241,7 @@ function quote(owner, b, project) {
     rounds,
     low: candidate ? 0 : ai ? price(Math.ceil(bytesIn / 4), 2400) : price(Math.ceil(n / 4), 100),
     high: candidate ? 0 : ai ? price(bytesIn, 14500) : price(n, 650),
-    max: candidate ? 0 : ai ? price(bytesIn, 14500) + 3 * price(50000, 2500) : price(n, 1200),
+    max: candidate ? 0 : ai ? price(bytesIn, 14500) + repairBudget : price(n, 1200),
     goal: plan.goal,
   }
   if (ai)
@@ -295,15 +296,17 @@ function repairPack(owner, p, trace, continuing = false) {
       const bytes = Buffer.byteLength(JSON.stringify(pack.input)) + 1024
       check(bytes <= 100000, '上下文过长，请精简项目')
       pack.n = bytes + 14500
-      pack.q.max = price(bytes, 14500) + 3 * price(50000, 2500)
+      pack.q.max = price(bytes, 14500) + repairBudget
       pack.q.high = price(bytes, 14500)
     }
     pack.saved = saved
     return pack
   }
   validateFiles(files)
+  const card = events.find((x) => x.phase === 'planning')
+  const planFailure = r.status.startsWith('规划格式无效') && !first.check
   check(
-    events.some((x) => x.role === '验证') &&
+    (planFailure || events.some((x) => x.role === '验证')) &&
       events[1]?.at >= (get('SELECT max(saved) t FROM versions WHERE pid=?', p.id).t || 0),
     '版本已更新，请重新提交需求',
   )
@@ -313,17 +316,20 @@ function repairPack(owner, p, trace, continuing = false) {
     files,
     smoke,
     prompt: first.text,
-    title: first.title || JSON.parse(p.source)?.header?.title || first.text.slice(0, 36),
+    planRecovery: planFailure
+      ? [card?.planTitle || first.text.slice(0, 36), card?.planSummary || first.text.slice(0, 160)].join('\n')
+      : undefined,
+    title: first.title || card?.planTitle || JSON.parse(p.source)?.header?.title || first.text.slice(0, 36),
     diagnostic: r.status,
   }
-  const max = 3 * price(50000, 2500)
+  const max = repairBudget
   const q = {
     key: id(),
     pid: p.id,
     rev: p.rev,
     prompt: first.text,
     model: '混元 Hy4 Flash',
-    rounds: 4,
+    rounds: 1 + MAX_REPAIRS,
     low: 0,
     high: max,
     max,
@@ -379,9 +385,9 @@ async function generate(
     else if (base) event('初始化', '已加载项目源码 · 版本 ' + q.rev)
     else event('初始化', '项目已就绪，已整理本轮需求')
     if (q.target) event('初始化', '已载入本轮圈选范围和修改要求')
-    if (q.max) event('初始化', '已核对本轮费用上限并登记用量预留')
+    if (q.max) event('初始化', '已核对本轮预估费用上限并登记用量预留')
     if (prefix) event('执行', '从已保存的代码断点继续')
-    else if (resume) event('修复', '已恢复失败源码 · 重新验证，最多 3 次模型修复')
+    else if (resume) event('修复', '已恢复失败源码 · 重新验证，最多 ' + MAX_REPAIRS + ' 次模型修复')
     else event('规划', plan.goal)
     await queue()
     if (!candidate && hy) {
@@ -413,7 +419,7 @@ async function generate(
         event(
           round ? '修复' : prefix ? '执行' : '规划',
           round
-            ? '混元 Hy4 Flash · 第 ' + round + '/3 次修复'
+            ? '混元 Hy4 Flash · 第 ' + round + '/' + MAX_REPAIRS + ' 次修复'
             : prefix
               ? '混元 Hy4 Flash · 续写代码'
               : '混元 Hy4 Flash · 正在制定实现方案',
@@ -738,6 +744,7 @@ function reserve(owner, pid, network, pack, day) {
   )
 }
 const jobs = scheduler({
+  maxQuote: hy ? price(53000 - 14500, 14500) + repairBudget : 140000,
   db,
   run,
   get,

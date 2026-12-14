@@ -581,7 +581,7 @@ async function verify(files) {
         throw Error(errors[0] || 'App 未渲染')
       })
     if (files.steps?.length) {
-      for (const [action, text] of files.steps.slice(0, 12)) {
+      for (const [action, text] of files.steps) {
         const el = frame.getByText(text, { exact: action !== 'prefix' }).first()
         if (action === 'see') await el.waitFor({ timeout: 1900 })
         else await el.click({ timeout: 1900 })
@@ -589,7 +589,7 @@ async function verify(files) {
     } else if (files.smoke) {
       const [path, expected] = files.smoke
       const actions = path.split('>').map((part) => part.trim())
-      if (actions.length > 6 || actions.some((part) => !part || part.length > 40)) throw Error('验收路径无效')
+      if (actions.some((part) => !part || part.length > 40)) throw Error('验收路径无效')
       const click = actions[0]
       const heading =
         files.smoke[2] === 'heading'
@@ -631,7 +631,7 @@ async function verify(files) {
           } else {
             const target = i === 0 ? trigger : await control(frame, action)
             if (!heading && i === actions.length - 1 && i > 0) {
-              if (actions.length < 6 && (await completeTitle(target, sample))) compiled.completedTitle = true
+              if (await completeTitle(target, sample)) compiled.completedTitle = true
               baseline = Math.max(baseline, await exactResult.count())
             }
             await target.click({ timeout: 2000 })

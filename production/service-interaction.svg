@@ -159,7 +159,7 @@
 <text x="778.0" y="1685" font-size="17" font-weight="500" text-anchor="middle" fill="#007467">用量回执与对账</text>
 <rect x="35" y="1713" width="1490" height="49" rx="10" fill="#DCE7F7" stroke="none" stroke-width="1.5"/>
 <text x="57" y="1745" font-size="20" font-weight="700" text-anchor="start" fill="#132942">03   验证和局部迭代</text>
-<text x="1500" y="1745" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">每轮修复后重新验证，最多三轮。手工保存与回滚也需经过验证。</text>
+<text x="1500" y="1745" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">每轮修复后重新验证，最多20轮。手工保存与回滚也需经过验证。</text>
 <path d="M683 1806H1253" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <rect x="680" y="1803" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
 <rect x="694.5" y="1776" width="547.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
@@ -179,7 +179,7 @@
 <path d="M683 1998H1253" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
 <rect x="680" y="1995" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
 <rect x="822.0" y="1968" width="292.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="968.0" y="1987" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">使用原用例重新验证补丁，最多三轮</text>
+<text x="968.0" y="1987" font-size="17" font-weight="500" text-anchor="middle" fill="#A95616">使用原用例重新验证补丁，最多20轮</text>
 <path d="M683 2046H117" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
 <rect x="680" y="2043" width="6" height="6" rx="3" fill="#A95616" stroke="none" stroke-width="1.5"/>
 <rect x="237.0" y="2016" width="326.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>

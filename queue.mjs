@@ -155,6 +155,7 @@ const open = "('queued','running','question','approval','delayed')"
 const now = () => Date.now()
 const day = () => new Date(now() + 28800000).toISOString().slice(0, 10)
 export function scheduler({
+  maxQuote,
   db,
   run,
   get,
@@ -286,7 +287,7 @@ export function scheduler({
         questions,
         nonce: id(),
         later: !!later,
-        max: questions.length || body.local || !hy ? 0 : 138250,
+        max: questions.length || body.local || !hy ? 0 : maxQuote,
         model: hy && !body.local ? '混元 Hy4 Flash' : '测试用例',
         goal: questions.length ? '需要确认实现方式' : '执行时使用最新版本',
       }
@@ -333,10 +334,10 @@ export function scheduler({
         q = prepare(owner, body, p)
       check(!body.seed || !pid, '模板仅支持新项目')
       check(
-        !q.max || (Number.isSafeInteger(b.max) && b.max >= q.max && b.max <= 140000),
+        !q.max || (Number.isSafeInteger(b.max) && b.max >= q.max && b.max <= maxQuote),
         '费用估算已变化，请重新确认',
       )
-      check(!b.max || (Number.isSafeInteger(b.max) && b.max >= 0 && b.max <= 140000), '无效估算')
+      check(!b.max || (Number.isSafeInteger(b.max) && b.max >= 0 && b.max <= maxQuote), '无效估算')
       const key = pid || id()
       check(
         counts('1') < 100 && counts('owner=?', owner) < 15 && counts("pid=? AND status!='running'", key) < 10,

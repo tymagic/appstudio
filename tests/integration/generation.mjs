@@ -31,7 +31,8 @@ const signup = files(`function App(){
 }`)
 const path = '接龙>填写:接龙昵称=测试用户>填写:牛奶数量=1>提交接龙'
 assert.equal(validatePlan('接龙\n填写后提交\n@@check ' + path + '|接龙成功'), '填写后提交')
-assert.throws(() => validatePlan('接龙\n填写后提交\n@@check a>b>c>d>e>f>g|完成'), /规划格式/)
+assert.equal(validatePlan('接龙\n填写后提交\n@@check a>b>c>d>e>f>g|完成'), '填写后提交')
+assert.equal(validatePlan('接龙\n填写后提交\n@@check a>b>c>d>e>f>g>h>i>j>k>l>m|完成'), '填写后提交')
 await buildApp(signup, ['接龙', '接龙成功'])
 await buildApp(signup, [path, '接龙成功'])
 await assert.rejects(buildApp(signup, ['接龙>提交接龙', '接龙成功']), /未出现/)
@@ -208,8 +209,9 @@ const resumeRound = () =>
   })
 await assert.rejects(resumeRound(), /补丁格式无效/)
 await assert.rejects(resumeRound(), /补丁格式无效/)
-assert.deepEqual(attempts, [1, 2, 3, 1, 2, 3])
-console.log('PASS TS2305, type-only React import, TS2304 and two fresh 3-repair cycles')
+const cycle = Array.from({ length: 20 }, (_, i) => i + 1)
+assert.deepEqual(attempts, [...cycle, ...cycle])
+console.log('PASS TS2305, type-only React import, TS2304 and two fresh 20-repair cycles')
 
 const shim = {
   'App.tsx':
@@ -281,8 +283,8 @@ await planCase(
 )
 assert.deepEqual(localRounds, [0])
 const failedRounds = []
-await assert.rejects(planCase(malformed, Array(3).fill('接龙\n提交'), failedRounds), /验收目标/)
-assert.deepEqual(failedRounds, [0, 1, 2, 3])
+await assert.rejects(planCase(malformed, Array(20).fill('接龙\n提交'), failedRounds), /验收目标/)
+assert.deepEqual(failedRounds, [0, ...cycle])
 const blockedRounds = []
 await assert.rejects(planCase('@@blocked', [], blockedRounds), /超出当前能力/)
 assert.deepEqual(blockedRounds, [0])
@@ -370,3 +372,31 @@ await assert.rejects(
   /禁止动态加载/,
 )
 console.log('PASS layered deterministic fixes without model calls and strict module isolation')
+
+// 旧版本拒绝的长表单必须从失败源码恢复，执行全部输入后才能通过。
+const longPath = Array.from({ length: 14 }, (_, i) => '填写:字段' + i + '=示例')
+  .concat('保存')
+  .join('>')
+const longForm = files(
+  'function App(){const [ok,setOk]=React.useState(false);return <form onSubmit={e=>{e.preventDefault();setOk(true)}}>{Array.from({length:14},(_,i)=><label key={i}>字段{i}<input required/></label>)}<button>保存</button>{ok&&<p>已完成</p>}</form>}',
+)
+let called = 0
+await engineer({
+  resume: {
+    files: longForm,
+    planRecovery: '长表单\n填写全部后保存',
+    diagnostic: '规划格式无效',
+    prompt: '表单',
+  },
+  event() {},
+  emit() {},
+  signal: new AbortController().signal,
+  async call(messages, round, send) {
+    called++
+    assert.equal(round, 1)
+    assert.match(JSON.parse(messages[1].content).evidence, /保存/)
+    send('长表单\n填写全部后保存\n@@check ' + longPath + '|已完成')
+  },
+})
+assert.equal(called, 1)
+console.log('PASS PLAN_002 resume with 14 required inputs and submit')

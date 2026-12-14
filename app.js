@@ -1,6 +1,6 @@
 // 工作台只消费服务端确认的任务与版本状态。编辑中的草稿独立保存，不能被进度推送覆盖。
 import { el, btn, render } from './runtime.js'
-import { names, encode } from './agents.mjs'
+import { MAX_REPAIRS, names, encode } from './agents.mjs'
 const main = document.querySelector('main'),
   $ = (s) => document.querySelector(s)
 const money = (n) => (n ? '¥' + (n / 1e6).toFixed(5) : '¥0')
@@ -115,7 +115,7 @@ function tokenHint(label, e) {
       fmt(e.outputLow) +
       '–' +
       fmt(e.outputHigh) +
-      ' Tokens 估算。首轮区间不含自动修复，费用上限另计最多 ' +
+      ' Tokens 估算。首轮区间不含自动修复，预估费用上限另计最多 ' +
       e.repairs +
       ' 次修复。实际用量以混元回执为准。',
   )
@@ -235,9 +235,9 @@ function composer(p, compact) {
               money(q.low) +
               '–' +
               money(q.high) +
-              ' · 上限 ' +
+              ' · 预估上限 ' +
               money(q.max) +
-              (hy ? '（免费额度）' : '')
+              (hy ? '（以云端账单为准）' : '')
             : '模型费用 ¥0 · ' + q.goal
       label.removeAttribute('title')
       if (q.estimate) tokenHint(label, q.estimate)
@@ -293,13 +293,13 @@ function composer(p, compact) {
       !job.questions?.length &&
       !confirm(
         (job.max && hy
-          ? '混元免费额度，仅展示标价估算。需求和已有源码将提交腾讯云，请勿输入敏感信息。\n'
+          ? '混元按标价估算，实际费用以云端账单为准。需求和已有源码将提交腾讯云，请勿输入敏感信息。\n'
           : '') +
           '修改范围：' +
           (names[target] || target || '当前项目') +
           '\n' +
           job.prompt +
-          '\n本轮上限 ' +
+          '\n本轮预估上限 ' +
           money(job.max) +
           '，确认执行？',
       )
@@ -565,7 +565,7 @@ function drawQueue(s) {
           'p',
           '将使用最新源码和已确认需求，提交腾讯云混元。标价估算上限 ' +
             money(task.cap) +
-            '，使用免费额度。请勿提交隐私信息。',
+            '，以云端账单为准。请勿提交隐私信息。',
         )
         btn(card, '取消任务', () => action('remove', task))
         btn(card, '确认并开发', () => action('approve', task, { max: task.cap }), 'primary')
@@ -1017,7 +1017,9 @@ function openSelection() {
           status.textContent = '请先处理队列或明确可支持的网页修改'
           return
         }
-        if (!confirm('提交 ' + items.length + ' 处修改，合并为一个版本。费用上限 ' + money(job.max) + '。'))
+        if (
+          !confirm('提交 ' + items.length + ' 处修改，合并为一个版本。预估费用上限 ' + money(job.max) + '。')
+        )
           return
         await api('enqueue', job)
         close(true)
@@ -1865,7 +1867,15 @@ function controls(s) {
       nav,
       '继续',
       async () => {
-        if (!confirm('从停止位置继续，保留已有代码。包含最多 3 次修复，本轮费用上限 ' + money(max) + '。'))
+        if (
+          !confirm(
+            '从停止位置继续，保留已有代码。包含最多 ' +
+              MAX_REPAIRS +
+              ' 次修复，本轮预估费用上限 ' +
+              money(max) +
+              '。',
+          )
+        )
           return
         await api('continue', { pid: s.pid, rev: s.rev, trace, max })
         await refresh(s.pid)
@@ -1951,7 +1961,7 @@ async function refresh(pid) {
       const events = JSON.parse(r.log)
       historyRun(chat, r)
       const cost = r.settled
-        ? (events[0]?.model === '混元 Hy4 Flash' ? '免费额度 · 折合 ' : '') + money(r.price)
+        ? (events[0]?.model === '混元 Hy4 Flash' ? '标价折合 ' : '') + money(r.price)
         : '用量待确认'
       if (r.failure && r.status !== r.failure.message) {
         const diag = el(chat, 'details')
@@ -1980,7 +1990,7 @@ async function refresh(pid) {
       if (!s.active && r === run && s.queue.repair?.trace === r.trace) {
         const retry = btn(
           chat,
-          '继续修复 · 3 次',
+          '继续修复 · ' + MAX_REPAIRS + ' 次',
           async () => {
             if (dirty || saving) {
               note('请先保存或撤销草稿')
@@ -1989,7 +1999,9 @@ async function refresh(pid) {
             const { trace, max } = s.queue.repair
             if (
               !confirm(
-                '从失败源码继续验证，最多再调用混元修复 3 次，上限 ' +
+                '从失败源码继续验证，最多再调用混元修复 ' +
+                  MAX_REPAIRS +
+                  ' 次，预估上限 ' +
                   money(max) +
                   '。成功后保存新版本并继续待处理队列。',
               )
@@ -2134,7 +2146,7 @@ async function marketplace(wrap) {
   }
   async function use(t, prompt = t.prompt) {
     const q = await api('prepare', { prompt, seed: t.id })
-    if (q.max && !confirm('本次模型费用上限 ' + money(q.max) + '，确认继续？')) return
+    if (q.max && !confirm('本次模型预估费用上限 ' + money(q.max) + '，确认继续？')) return
     await stream(q)
   }
   function preview(t) {

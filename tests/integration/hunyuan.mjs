@@ -115,7 +115,9 @@ try {
   await start()
   const d = a
   const fresh = await d('quote', { prompt })
-  assert.equal(fresh.rounds, 4)
+  assert.equal(fresh.rounds, 21)
+  assert.equal(fresh.estimate.repairs, 20)
+  assert.equal(fresh.max - fresh.high, 600000)
   await done(d, await d('create', fresh, 202))
   const limits = new DatabaseSync(db)
   // 模拟历史用量与日限边界，不调用真实模型。
