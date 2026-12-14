@@ -392,6 +392,17 @@ async function generate(
     cancelled()
     if (extra.check || extra.smoke) log[0].check = extra.check ?? extra.smoke
     if (extra.generatedTitle) log[0].generatedTitle = extra.generatedTitle
+    // 一次只写一个文件。切换文件或收到流结束回执时，在同一次落库中更新前一行。
+    const previous = log.at(-1)
+    if (previous?.writing && previous.phase === 'coding') {
+      previous.phase = 'written'
+      previous.text = '已写入 ' + previous.writing
+      if (extra.phase === 'written' && extra.writing === previous.writing) {
+        run('UPDATE runs SET log=? WHERE id=?', JSON.stringify(log), key)
+        emit({ role, text, ...extra })
+        return
+      }
+    }
     // 流式规划共用一条时间线记录，避免每个字段新增一个步骤。
     const card = extra.phase === 'planning' && log.find((x) => x.phase === 'planning')
     if (card) Object.assign(card, { role, text, ...extra })

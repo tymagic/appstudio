@@ -434,6 +434,8 @@ async function stream(job) {
 }
 function listenProject(pid) {
   feed?.close()
+  clearTimeout(syncTimer)
+  syncTimer = null
   const source = (feed = new EventSource('./api/events/' + pid))
   source.onmessage = (e) => {
     if (source !== feed) return
@@ -448,8 +450,11 @@ function listenProject(pid) {
       if (follow || selected === ev.file) showFile(ev.file, follow)
       return
     }
-    clearTimeout(syncTimer)
-    syncTimer = setTimeout(() => refresh(pid), 60)
+    if (!syncTimer)
+      syncTimer = setTimeout(() => {
+        syncTimer = null
+        if (source === feed) refresh(pid)
+      }, 60)
   }
   source.onerror = () => {
     if (source === feed) note('连接恢复中，任务保留在后台')
@@ -705,8 +710,17 @@ function renderPlan(row, ev, r) {
     )
 }
 function historyRun(chat, r) {
-  const events = JSON.parse(r.log).filter((e) => !r.failure || !/^已用 [0-9]+ Tokens$/.test(e.text)),
-    user = events[0]
+  const log = JSON.parse(r.log)
+  const writes = new Map(log.filter((e) => e.writing).map((e) => [e.writing, e]))
+  // 旧任务只有开始事件。按后续文件和任务终态还原状态，保留真实源码事件用于差异与恢复。
+  const events = log.filter(
+    (e) =>
+      !e.silent &&
+      (!e.writing || writes.get(e.writing) === e) &&
+      !(e.role === '执行' && e.file && writes.has(e.file)) &&
+      (!r.failure || !/^已用 [0-9]+ Tokens$/.test(e.text)),
+  )
+  const user = events[0]
   if (user) el(chat, 'div', user.text, null, 'bubble')
   const steps = el(chat, 'details', undefined, null, 'timeline')
   const busy = r.status === '进行中'
@@ -728,7 +742,7 @@ function historyRun(chat, r) {
   const labels = { 初始化: '系统', 规划: '产品经理', 执行: '工程师', 验证: '测试工程师', 修复: '工程师' }
   const last = events.at(-1)
   const phase =
-    last?.phase === 'coding'
+    last?.phase === 'coding' && last.writing
       ? '正在编写 ' + last.writing + '…'
       : { 初始化: '初始化中…', 规划: '规划中…', 执行: '执行中…', 验证: '验证中…', 修复: '修复中…' }[
           last?.role
@@ -754,7 +768,27 @@ function historyRun(chat, r) {
     el(row, 'b', labels[ev.role] || '团队协调')
     if (ev.at) el(row, 'small', ' · ' + new Date(ev.at).toLocaleTimeString('zh-CN'))
     if (ev.phase === 'planning') renderPlan(row, ev, r)
-    else el(row, 'div', ev.role + ' · ' + ev.text)
+    else if (ev.writing || ev.file?.includes('.')) {
+      const name = ev.writing || ev.file
+      const active = ev === log.at(-1) && ev.phase === 'coding' && busy
+      const interrupted = ev === log.at(-1) && ev.phase === 'coding' && !busy
+      const status = active ? '正在编写' : interrupted ? '写入中断' : '已写入'
+      const link = btn(
+        row,
+        ev.role === '修复' ? ev.text : status + ' ' + name,
+        () => {
+          if (!Object.hasOwn(content, name)) return note('当前版本中没有该文件')
+          follow = false
+          if ($('#work').classList.contains('preview')) view('code')
+          $('#files').reveal(name)
+          showFile(name, active)
+          $('#editor').scrollIntoView({ block: 'nearest' })
+        },
+        'fileJump' + (active ? ' writing' : interrupted ? ' interrupted' : ''),
+      )
+      link.title = '打开 ' + name
+      link.dataset.file = name
+    } else el(row, 'div', ev.role + ' · ' + ev.text)
   }
 }
 function workspace(pid) {
@@ -1474,6 +1508,15 @@ function explorer(editor) {
       }
     }
   }
+  tree.reveal = (name) => {
+    search.value = ''
+    closed.clear()
+    if (compact) open(false)
+    paint()
+    Array.from(nodes.querySelectorAll('.sourceFile'))
+      .find((n) => n.dataset.key === name)
+      ?.scrollIntoView({ block: 'nearest' })
+  }
   tree.paint = paint
   search.oninput = paint
   search.onkeydown = (e) => {
@@ -2102,7 +2145,7 @@ async function refresh(pid) {
     if (!follow) $('#source').scrollTop = oldScroll
     const diff = $('#diff')
     diff.replaceChildren()
-    for (const ev of patches) addDiff(ev)
+    for (const ev of patches) if (!ev.silent) addDiff(ev)
     if (follow && patches.length && patches.at(-1).before)
       diff.parentElement.scrollTop = diff.parentElement.scrollHeight
     if (follow && !s.draft && patches.length && content[key] === patches.at(-1).code)

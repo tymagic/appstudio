@@ -360,7 +360,10 @@ function boundedIterations(ast) {
     )
   }
   function inspect(node) {
-    if (ts.isWhileStatement(node) && ts.isBlock(node.statement)) {
+    if (
+      ts.isWhileStatement(node) &&
+      (ts.isBlock(node.statement) || ts.isExpressionStatement(node.statement))
+    ) {
       const expr = node.expression
       if (
         ts.isBinaryExpression(expr) &&
@@ -368,9 +371,11 @@ function boundedIterations(ast) {
         ((ts.isIdentifier(expr.left) && lengthOf(expr.right)) ||
           (lengthOf(expr.left) && (ts.isIdentifier(expr.right) || ts.isNumericLiteral(expr.right))))
       ) {
+        // 单语句也必须包入循环体，避免误移到循环外或破坏外层 else。
+        const block = ts.isBlock(node.statement)
         edits.push({
           start: node.getStart(),
-          end: node.statement.getStart() + 1,
+          end: node.statement.getStart() + (block ? 1 : 0),
           text:
             'for (let ' +
             guard +
@@ -382,6 +387,7 @@ function boundedIterations(ast) {
             guard +
             ' >= 100000) throw new Error("迭代次数超限");',
         })
+        if (!block) edits.push({ start: node.statement.end, end: node.statement.end, text: '}' })
       }
     }
     ts.forEachChild(node, inspect)

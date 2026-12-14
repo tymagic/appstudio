@@ -2320,3 +2320,51 @@ body:has(> .demoExpiry):has(.panes) {
   margin: 2px 0;
   padding-left: 20px;
 }
+
+.timeline .fileJump {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 5px;
+  margin-left: -5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #38537c;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.timeline .fileJump:hover,
+.timeline .fileJump:focus-visible {
+  background: #edf3ff;
+  color: #174cb5;
+  text-decoration: underline;
+}
+.fileJump::before {
+  content: '✓';
+  color: #168260;
+}
+.fileJump.interrupted::before {
+  content: '‖';
+  color: #986100;
+}
+.fileJump.writing::before {
+  content: '';
+  flex: 0 0 11px;
+  height: 11px;
+  border: 2px solid #d6e3ff;
+  border-top-color: #2961d9;
+  border-radius: 50%;
+  animation: writingFile 0.9s linear infinite;
+}
+@keyframes writingFile {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fileJump.writing::before {
+    animation: none;
+  }
+}

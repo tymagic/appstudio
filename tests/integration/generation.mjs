@@ -370,6 +370,25 @@ assert.equal(beforeRepeatedEntry(history, '构建失败 · Other.ts 未从 App.t
 const loops = files(
   "function App(){const a=[1,2,3];const b:number[]=[];let i=0;while(i<a.length){b.push(a[i]);i++}while(b.length<4){b.push(4)}return <div>{b.join(',')}</div>}",
 )
+const quietEvents = []
+const single = await engineer({
+  resume: {
+    title: '补齐',
+    files: files(
+      'function App(){const out:number[]=[];const SIZE=4;while (out.length < SIZE) out.push(0);return <div>{out.length}</div>}',
+    ),
+  },
+  event(role, text, meta) {
+    if (!meta?.silent) quietEvents.push(text)
+  },
+  emit() {},
+  signal: new AbortController().signal,
+  call() {
+    assert.fail('单语句数组补齐不需要模型')
+  },
+})
+assert.match(single.files['App.tsx'], /迭代次数超限/)
+assert(!quietEvents.some((text) => /有界迭代|有界数组迭代|本地规范化/.test(text)))
 const bounded = await buildApp(loops, null, true)
 assert.equal(bounded.correctedFiles['App.tsx'].match(/迭代次数超限/g).length, 2)
 await assert.rejects(buildApp(files('function App(){while(true){} return <div/>}'), null, true), /有界迭代/)

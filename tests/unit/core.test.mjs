@@ -81,6 +81,19 @@ test('选区数据与系统提示词分离，续改仅引用已有文件', () =>
   assert.ok(!system.content.includes(target))
   assert.deepEqual(JSON.parse(user.content), { prompt: '修改按钮', target, previous: files })
 })
+test('新建应用按场景补齐反馈，普通网页默认静音', () => {
+  const [system] = requestData('做一个网页', null, null)
+  for (const term of [
+    '主要操作',
+    '普通页面默认安静',
+    '实际状态迁移',
+    'AudioContext',
+    '静音开关',
+    'prefers-reduced-motion',
+    '连续操作',
+  ])
+    assert.ok(system.content.includes(term), term)
+})
 test('计划只允许明确的验收条件，不采信虚构的交付结果', () => {
   assert.equal(validatePlan('计数器\n点按后计数增加\n@@check 增加|1\n@@App.tsx\ncode'), '点按后计数增加')
   assert.throws(() => validatePlan('标题\n已通过验收'))
