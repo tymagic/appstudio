@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1720" viewBox="0 0 1560 1720" role="img" aria-labelledby="header desc">
-<title id="header">K8s 微服务部署架构</title><desc id="desc">8 个服务独立发布  ·  Deployment 管理常驻副本  ·  HPA 弹性伸缩  ·  Job 调度验证和探测任务</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="2540" viewBox="0 0 1560 2540" role="img" aria-labelledby="header desc">
+<title id="header">K8s 微服务与多 Agent 架构</title><desc id="desc">8 个服务独立发布  ·  Deployment 管理常驻副本  ·  HPA 弹性伸缩  ·  Job 调度验证和探测任务</desc>
 <style>text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}</style>
 <defs>
 <marker id="m0" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#455D76" d="M0 0L8 4 0 8Z"/></marker>
@@ -8,10 +8,10 @@
 <marker id="m3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#6749BA" d="M0 0L8 4 0 8Z"/></marker>
 <marker id="m4" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path fill="#A95616" d="M0 0L8 4 0 8Z"/></marker>
 </defs>
-<rect x="0" y="0" width="1560" height="1720" rx="0" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<rect x="0" y="0" width="1560" height="2540" rx="0" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
 <rect x="0" y="0" width="1560" height="143" rx="0" fill="#132942" stroke="none" stroke-width="1.5"/>
 <text x="52" y="38" font-size="17" font-weight="700" text-anchor="start" fill="#A6CDFE">APP STUDIO    /    01     •     正式版</text>
-<text x="52" y="87" font-size="36" font-weight="700" text-anchor="start" fill="white">K8s 微服务部署架构</text>
+<text x="52" y="87" font-size="36" font-weight="700" text-anchor="start" fill="white">K8s 微服务与多 Agent 架构</text>
 <text x="52" y="122" font-size="18" font-weight="400" text-anchor="start" fill="#DAE6F5">8 个服务独立发布  ·  Deployment 管理常驻副本  ·  HPA 弹性伸缩  ·  Job 调度验证和探测任务</text>
 <rect x="1304" y="46" width="204" height="48" rx="24" fill="#26415E" stroke="none" stroke-width="1.5"/>
 <text x="1406" y="77" font-size="17" font-weight="600" text-anchor="middle" fill="white">目标架构  ·  未部署</text>
@@ -73,10 +73,10 @@
 <text x="72" y="780" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">持久化序号，断线按游标补发</text>
 <rect x="424" y="650" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="442" y="665" width="5" height="24" rx="2" fill="#007467" stroke="none" stroke-width="1.5"/>
-<text x="459" y="685" font-size="22" font-weight="700" text-anchor="start" fill="#132942">智能体执行服务</text>
+<text x="459" y="685" font-size="22" font-weight="700" text-anchor="start" fill="#132942">多 Agent 执行服务</text>
 <text x="444" y="715" font-size="16" font-weight="600" text-anchor="start" fill="#007467">TypeScript  ·  Activity Worker</text>
-<text x="444" y="752" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">规划、设计、编码、选区建议与修复</text>
-<text x="444" y="780" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">上下文检索、工具授权与检查点</text>
+<text x="444" y="752" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">Supervisor + 5 个专业 Agent</text>
+<text x="444" y="780" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">独立上下文、工具权限与检查点</text>
 <rect x="796" y="650" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="814" y="665" width="5" height="24" rx="2" fill="#007467" stroke="none" stroke-width="1.5"/>
 <text x="831" y="685" font-size="22" font-weight="700" text-anchor="start" fill="#132942">构建与验证服务</text>
@@ -91,12 +91,92 @@
 <text x="1188" y="780" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">通过后由发布服务切换线上版本</text>
 <path d="M52 721H27V218H51" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
 <text x="34" y="640" font-size="14" font-weight="700" text-anchor="start" fill="#007467">SSE</text>
-<text x="52" y="850" font-size="22" font-weight="700" text-anchor="start" fill="#132942">数据归属与信任边界</text>
-<text x="1508" y="849" font-size="17" font-weight="400" text-anchor="end" fill="#455D76">可共用一个数据库集群，按服务分库授权，禁止跨库写入</text>
+<path d="M594 803V831" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
+<rect x="52" y="832" width="1456" height="385" rx="18" fill="#EDE9FC" stroke="#D2C8F3" stroke-width="1.5"/>
+<text x="78" y="871" font-size="23" font-weight="700" text-anchor="start" fill="#132942">多 Agent 协作  /  完整生成路径</text>
+<text x="1478" y="871" font-size="17" font-weight="500" text-anchor="end" fill="#6749BA">Temporal 校验依赖与预算后派发任务，箭头表示制品与诊断传递。</text>
+<rect x="76" y="974" width="225" height="89" rx="12" fill="white" stroke="#D2C8F3" stroke-width="1.5"/>
+<text x="188.5" y="1009" font-size="20" font-weight="700" text-anchor="middle" fill="#6749BA">Supervisor · 协调</text>
+<text x="188.5" y="1039" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">选择路径与分配子任务</text>
+<rect x="345" y="974" width="197" height="89" rx="12" fill="white" stroke="#D2C8F3" stroke-width="1.5"/>
+<text x="443.5" y="1009" font-size="20" font-weight="700" text-anchor="middle" fill="#6749BA">规划 Agent</text>
+<text x="443.5" y="1039" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">需求与验收标准</text>
+<rect x="616" y="900" width="215" height="89" rx="12" fill="white" stroke="#D2C8F3" stroke-width="1.5"/>
+<text x="723.5" y="935" font-size="20" font-weight="700" text-anchor="middle" fill="#6749BA">设计 Agent</text>
+<text x="723.5" y="965" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">组件与交互约定</text>
+<rect x="616" y="1045" width="215" height="89" rx="12" fill="white" stroke="#D2C8F3" stroke-width="1.5"/>
+<text x="723.5" y="1080" font-size="20" font-weight="700" text-anchor="middle" fill="#6749BA">验证 Agent</text>
+<text x="723.5" y="1110" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">独立设计验收用例</text>
+<rect x="917" y="900" width="225" height="89" rx="12" fill="white" stroke="#D2C8F3" stroke-width="1.5"/>
+<text x="1029.5" y="935" font-size="20" font-weight="700" text-anchor="middle" fill="#6749BA">开发 Agent</text>
+<text x="1029.5" y="965" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">生成候选版本</text>
+<rect x="917" y="1045" width="225" height="89" rx="12" fill="white" stroke="#D2C8F3" stroke-width="1.5"/>
+<text x="1029.5" y="1080" font-size="20" font-weight="700" text-anchor="middle" fill="#A95616">修复 Agent</text>
+<text x="1029.5" y="1110" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">只提交最小补丁</text>
+<rect x="1230" y="900" width="250" height="89" rx="12" fill="white" stroke="#D2C8F3" stroke-width="1.5"/>
+<text x="1355.0" y="935" font-size="20" font-weight="700" text-anchor="middle" fill="#007467">验证服务 · 独立沙箱</text>
+<text x="1355.0" y="965" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">执行冻结用例与构建</text>
+<rect x="1230" y="1045" width="250" height="89" rx="12" fill="white" stroke="#D2C8F3" stroke-width="1.5"/>
+<text x="1355.0" y="1080" font-size="20" font-weight="700" text-anchor="middle" fill="#007467">通过 → 可预览版本</text>
+<text x="1355.0" y="1110" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">用户确认后才可发布</text>
+<path d="M301 1018H345" stroke="#6749BA" fill="none" stroke-width="2"  marker-end="url(#m3)"/>
+<path d="M542 1018H577V945H616" stroke="#6749BA" fill="none" stroke-width="2"  marker-end="url(#m3)"/>
+<path d="M577 1018V1090H616" stroke="#6749BA" fill="none" stroke-width="2"  marker-end="url(#m3)"/>
+<path d="M831 945H917" stroke="#6749BA" fill="none" stroke-width="2"  marker-end="url(#m3)"/>
+<path d="M1142 945H1230" stroke="#6749BA" fill="none" stroke-width="2"  marker-end="url(#m3)"/>
+<path d="M831 1090H863V1011H1258V989" stroke="#6749BA" fill="none" stroke-width="2"  marker-end="url(#m3)"/>
+<path d="M1355 989V1045" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
+<path d="M1300 989V1027H1030V1045" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
+<path d="M1142 1090H1194V976H1230" stroke="#A95616" fill="none" stroke-width="2"  marker-end="url(#m4)"/>
+<text x="1204" y="1127" font-size="15" font-weight="600" text-anchor="middle" fill="#A95616">复验</text>
+<text x="78" y="1176" font-size="17" font-weight="700" text-anchor="start" fill="#6749BA">并行分工</text>
+<text x="174" y="1176" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">规划后并行设计与编写用例。候选代码和用例齐备后进入验证。</text>
+<text x="882" y="1176" font-size="17" font-weight="700" text-anchor="start" fill="#A95616">失败分支</text>
+<text x="974" y="1176" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">按诊断修复后复验，最多三轮。仍失败保留草稿。</text>
+<path d="M594 1217V1250" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)" marker-start="url(#m3)"/>
+<rect x="52" y="1251" width="1456" height="134" rx="15" fill="#E4EEFF" stroke="#B3C8ED" stroke-width="1.5"/>
+<text x="78" y="1291" font-size="23" font-weight="700" text-anchor="start" fill="#132942">Agent 记忆模块</text>
+<text x="78" y="1324" font-size="18" font-weight="600" text-anchor="start" fill="#2458C6">MemoryStore</text>
+<text x="78" y="1353" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">执行服务内部接口</text>
+<text x="365" y="1291" font-size="19" font-weight="700" text-anchor="start" fill="#2458C6">工作记忆 · 按运行隔离</text>
+<text x="365" y="1324" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">角色私有上下文、步骤和检查点</text>
+<text x="365" y="1353" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">停止后按版本与代次恢复</text>
+<text x="756" y="1291" font-size="19" font-weight="700" text-anchor="start" fill="#2458C6">长期记忆 · 按项目隔离</text>
+<text x="756" y="1324" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">已确认偏好、设计约束与验证结论</text>
+<text x="756" y="1353" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">按版本召回，删除与回滚时失效</text>
+<text x="1150" y="1291" font-size="19" font-weight="700" text-anchor="start" fill="#2458C6">检索与缓存 · 可选</text>
+<text x="1150" y="1324" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">Redis 热点缓存、向量索引</text>
+<text x="1150" y="1353" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">只存派生数据，可从主库重建</text>
+<path d="M680 1386V1457" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)" marker-start="url(#m1)"/>
+<text x="52" y="1431" font-size="24" font-weight="700" text-anchor="start" fill="#132942">正式版数据库选型与数据归属</text>
+<text x="1508" y="1431" font-size="17" font-weight="500" text-anchor="end" fill="#455D76">平台业务库与记忆库复用 TDSQL-C MySQL，分库授权</text>
+<rect x="52" y="1458" width="438" height="165" rx="15" fill="white" stroke="#B3C8ED" stroke-width="1.5"/>
+<text x="70" y="1493" font-size="20" font-weight="700" text-anchor="start" fill="#2458C6">平台业务库 · TDSQL-C MySQL</text>
+<text x="70" y="1527" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">项目库 · 模板、版本、草稿指针</text>
+<text x="70" y="1559" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">任务库 · 预算预留引用、事件、发件箱</text>
+<text x="70" y="1591" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">用量库 · 账单与对账   /   发布库 · 路由</text>
+<rect x="507" y="1458" width="340" height="165" rx="15" fill="white" stroke="#B3C8ED" stroke-width="1.5"/>
+<text x="525" y="1493" font-size="20" font-weight="700" text-anchor="start" fill="#2458C6">记忆库 · MySQL</text>
+<text x="525" y="1527" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">按项目、版本和 Agent 限定范围</text>
+<text x="525" y="1559" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">TEXT 正文 + JSON 元数据</text>
+<text x="525" y="1591" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">保存来源、有效期和制品引用</text>
+<rect x="864" y="1458" width="310" height="165" rx="15" fill="white" stroke="#B3C8ED" stroke-width="1.5"/>
+<text x="882" y="1493" font-size="20" font-weight="700" text-anchor="start" fill="#2458C6">Temporal · MySQL 8</text>
+<text x="882" y="1527" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">独立持久化库与可见性库</text>
+<text x="882" y="1559" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">工作流历史、检索与恢复</text>
+<text x="882" y="1591" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">仅 Temporal 服务读写</text>
+<rect x="1191" y="1458" width="317" height="165" rx="15" fill="white" stroke="#B3C8ED" stroke-width="1.5"/>
+<text x="1209" y="1493" font-size="20" font-weight="700" text-anchor="start" fill="#2458C6">作品业务库 · 按需</text>
+<text x="1209" y="1527" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">MySQL · 订单、表单等</text>
+<text x="1209" y="1559" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">独立凭据与数据边界</text>
+<text x="1209" y="1591" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">纯静态作品无需开库</text>
+<g transform="translate(0 820)">
+<text x="52" y="850" font-size="22" font-weight="700" text-anchor="start" fill="#132942">对象存储、预览与站点路由</text>
+<text x="1508" y="849" font-size="17" font-weight="400" text-anchor="end" fill="#455D76">数据库保存版本引用，文件内容按摘要读取</text>
 <rect x="52" y="871" width="340" height="118" rx="14" fill="#E2F3EE" stroke="none" stroke-width="1.5"/>
-<text x="72" y="903" font-size="20" font-weight="700" text-anchor="start" fill="#007467">TDSQL-C MySQL</text>
-<text x="72" y="938" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">各服务独立账号与逻辑库</text>
-<text x="72" y="966" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">业务状态、事务发件箱、事件游标</text>
+<text x="72" y="903" font-size="20" font-weight="700" text-anchor="start" fill="#007467">私有 COS · 发布桶</text>
+<text x="72" y="938" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">仅保存已验证的静态制品</text>
+<text x="72" y="966" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">站点网关按版本只读访问</text>
 <rect x="424" y="871" width="340" height="118" rx="14" fill="#E2F3EE" stroke="none" stroke-width="1.5"/>
 <text x="444" y="903" font-size="20" font-weight="700" text-anchor="start" fill="#007467">私有 COS · 项目桶</text>
 <text x="444" y="938" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">按内容哈希保存源码与验证结果</text>
@@ -109,7 +189,7 @@
 <text x="1188" y="903" font-size="20" font-weight="700" text-anchor="start" fill="#007467">发布库 · 站点路由</text>
 <text x="1188" y="938" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">域名、线上版本、撤回状态</text>
 <text x="1188" y="966" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">发布服务写入，网关同步映射</text>
-<path d="M1509 417H1532V930H1509" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
+<path d="M1509 417H1532V1750H1509" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
 <text x="52" y="1040" font-size="23" font-weight="700" text-anchor="start" fill="#132942">发布后的作品  /  按业务组合部署</text>
 <text x="1000" y="1040" font-size="17" font-weight="400" text-anchor="end" fill="#455D76">同一作品可以有多种运行方式</text>
 <rect x="52" y="1060" width="1456" height="457" rx="18" fill="#E2F3EE" stroke="none" stroke-width="1.5"/>
@@ -169,4 +249,5 @@
 <path d="M447 1674H498" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
 <text x="514" y="1680" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">独立数据通道</text>
 <text x="1506" y="1680" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">访问箭头表示请求方向，响应沿原路返回。</text>
+</g>
 </svg>
