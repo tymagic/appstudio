@@ -15,6 +15,48 @@ await assert.rejects(
   buildApp(files('function App(){return <button>Go</button>}'), ['Go', 'Missing']),
   /未出现/,
 )
+// 同名标题、导航入口和实际提交操作必须区分，不能通过放宽断言绕过必填字段。
+const signup = files(`function App(){
+  const [open,setOpen]=React.useState(false)
+  const [name,setName]=React.useState('')
+  const [qty,setQty]=React.useState('')
+  const [done,setDone]=React.useState(false)
+  return open ? <div>
+    <label>接龙昵称<input value={name} onChange={e=>setName(e.target.value)}/></label>
+    <button aria-label="减少数量">-</button>
+    <label>牛奶数量<input value={qty} onChange={e=>setQty(e.target.value)}/></label>
+    <button onClick={()=>setDone(Boolean(name) && qty==='1')}>提交接龙</button>
+    {done && <p>接龙成功</p>}
+  </div> : <div><h1>社区接龙</h1><button onClick={()=>setOpen(true)}>接龙</button></div>
+}`)
+const path = '接龙>填写:接龙昵称=测试用户>填写:牛奶数量=1>提交接龙'
+assert.equal(validatePlan('接龙\n填写后提交\n@@check ' + path + '|接龙成功'), '填写后提交')
+assert.throws(() => validatePlan('接龙\n填写后提交\n@@check a>b>c>d>e>f>g|完成'), /规划格式/)
+await buildApp(signup, ['接龙', '接龙成功'])
+await buildApp(signup, [path, '接龙成功'])
+await assert.rejects(buildApp(signup, ['接龙>提交接龙', '接龙成功']), /未出现/)
+await assert.rejects(
+  buildApp(files('function App(){return <div><button>保存</button><p>已保存</p></div>}'), ['保存', '已保存']),
+  /操作前已存在/,
+)
+const review = []
+const recovered = await engineer({
+  resume: { files: signup, smoke: ['接龙>提交接龙', '接龙成功'] },
+  signal: new AbortController().signal,
+  event(role, text, extra) {
+    if (extra?.check) review.push(extra.check)
+  },
+  emit() {},
+  async call(messages, round, send) {
+    assert.equal(round, 1)
+    assert.match(messages[1].content, /可见控件/)
+    assert.match(messages[1].content, /牛奶数量/)
+    send(path)
+  },
+})
+assert.deepEqual(review, [[path, '接龙成功']])
+assert.deepEqual(recovered.files, signup)
+console.log('PASS multi-step form, legacy replay, missing input, immutable success and path-only repair')
 let count = 0,
   events = []
 const project = await engineer({

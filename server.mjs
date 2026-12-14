@@ -361,6 +361,7 @@ async function generate(
   const cancelled = () => controller.signal.throwIfAborted()
   function event(role, text, extra = {}) {
     cancelled()
+    if (extra.check) log[0].check = extra.check
     if (extra.generatedTitle) log[0].generatedTitle = extra.generatedTitle
     log.push({ role, text, at: Date.now(), ...extra })
     run('UPDATE runs SET log=? WHERE id=?', JSON.stringify(log), key)

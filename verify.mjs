@@ -292,6 +292,51 @@ function compile(files) {
   }
   return { js: parts.join('\n'), css }
 }
+// 优先点击可访问名称完全匹配的按钮，避免把同名标题或说明当成可操作控件。
+async function control(frame, name) {
+  const button = frame.getByRole('button', { name, exact: true }).first()
+  if (await button.isVisible()) return button
+  const exact = frame.getByText(name, { exact: true }).first()
+  return (await exact.isVisible()) ? exact : frame.getByText(name).first()
+}
+
+// 兼容旧的单步表单验收。仅在发现同一动作的提交按钮时补齐可识别的演示字段。
+async function finishLegacyForm(frame, action, expected) {
+  if (!expected.includes('成功') || (await frame.getByText(expected).first().isVisible())) return
+  const submit = frame.getByRole('button', { name: '提交' + action, exact: true })
+  if ((await submit.count()) !== 1 || !(await submit.isVisible())) return
+  const name = frame.getByRole('textbox', { name: /昵称|姓名/ }).first()
+  const quantity = frame.getByLabel(/数量/).and(frame.locator('input')).first()
+  if (!(await name.isVisible()) && !(await quantity.isVisible())) return
+  for (const [field, value] of [
+    [name, '演示用户'],
+    [quantity, '1'],
+  ]) {
+    if ((await field.isVisible()) && !(await field.inputValue({ timeout: 800 }))) {
+      await field.fill(value, { timeout: 1000 })
+    }
+  }
+  await submit.click({ timeout: 1500 })
+}
+
+// 只返回可见控件的标签，不采集输入值、页面源码或浏览器存储。
+async function controlsHint(frame) {
+  const names = await frame
+    .locator('button:visible,input:visible,textarea:visible,[role=button]:visible')
+    .evaluateAll((nodes) =>
+      nodes
+        .slice(0, 16)
+        .map((node) => {
+          const isField = node.matches('input,textarea')
+          const label =
+            node.getAttribute('aria-label') || (isField ? node.labels?.[0]?.textContent : node.textContent)
+          return label && (isField ? '填写:' : '点击:') + label.replace(/\s+/g, ' ').trim().slice(0, 32)
+        })
+        .filter(Boolean),
+    )
+  return names.length ? ' · 可见控件 ' + names.join('、').slice(0, 350) : ''
+}
+
 async function verify(files) {
   const compiled = compile(files)
   if (compiled.typeFixes) return compiled
@@ -340,7 +385,10 @@ async function verify(files) {
         else await el.click({ timeout: 1900 })
       }
     } else if (files.smoke) {
-      const [click, expected] = files.smoke
+      const [path, expected] = files.smoke
+      const actions = path.split('>').map((part) => part.trim())
+      if (actions.length > 6 || actions.some((part) => !part || part.length > 40)) throw Error('验收路径无效')
+      const click = actions[0]
       const heading =
         files.smoke[2] === 'heading'
           ? frame.getByRole('heading', { name: expected, level: 1, exact: true })
@@ -348,7 +396,7 @@ async function verify(files) {
       if (heading && (await heading.first().isVisible())) throw Error('目标标题在导航前已存在')
       const trigger = heading
         ? frame.getByRole('button', { name: click, exact: true })
-        : frame.getByText(click).first()
+        : await control(frame, click)
       if (!(await trigger.isVisible()) && /^(去结算|确认订单|立即结算)$/.test(click)) {
         // A checkout action needs a populated cart. Only interact with the isolated demo.
         const product = frame
@@ -368,9 +416,32 @@ async function verify(files) {
           })
         }
       }
-      await trigger.click({ timeout: 2000 }).catch(() => {
-        throw Error('未能操作 ' + click)
-      })
+      if (!heading && (await frame.getByText(expected, { exact: true }).first().isVisible()))
+        throw Error('验收结果在操作前已存在，请使用操作后新增的状态')
+      for (const [i, action] of actions.entries()) {
+        const fill = /^填写:([^=]+)=([^=]+)$/.exec(action)
+        try {
+          if (fill) {
+            await frame
+              .getByLabel(fill[1].trim(), { exact: true })
+              .first()
+              .fill(fill[2].trim(), { timeout: 1800 })
+          } else {
+            const target = i === 0 ? trigger : await control(frame, action)
+            await target.click({ timeout: 2000 })
+          }
+        } catch {
+          throw Error(
+            '未能操作 ' +
+              (fill ? fill[1] : action) +
+              '（第 ' +
+              (i + 1) +
+              ' 步）' +
+              (await controlsHint(frame)),
+          )
+        }
+      }
+      if (!heading && actions.length === 1) await finishLegacyForm(frame, click, expected)
       const outcome =
         heading ??
         (/^(订单确认|确认订单)$/.test(expected)
@@ -379,8 +450,8 @@ async function verify(files) {
       await outcome
         .first()
         .waitFor({ timeout: 2400 })
-        .catch(() => {
-          throw Error('操作后未出现 ' + expected)
+        .catch(async () => {
+          throw Error('操作后未出现 ' + expected + (await controlsHint(frame)))
         })
     } else {
       const b = frame.getByRole('button').first()
