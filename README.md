@@ -107,6 +107,11 @@ npm start
 
 ```text
 App-Studio/
+├── src/
+│   ├── web/                              圈选、队列面板、任务时间线、模板广场与发布
+│   ├── api/                              请求准备、任务执行、版本、推荐与地区探测
+│   ├── agent/                            需求安全检查、规划、流式解析、恢复与补丁
+│   └── verify/                           编译、类型修复与浏览器交互验收
 ├── index.html · app.js · style.css       工作台界面和交互
 ├── editor.js · runtime.js                代码编辑器与作品渲染
 ├── server.mjs · queue.mjs                HTTP 接口、SQLite、任务调度
@@ -142,14 +147,14 @@ App-Studio/
 | --- | --- | --- |
 | [工作台](app.js) · [编辑器](editor.js) | 展示最近项目、队列、角色进度和文件树。Monaco 展示增量代码，保留各文件编辑状态。多选气泡将多处修改合并提交。 | [工作台端到端](tests/e2e/workbench.cjs) |
 | [API 与项目存储](server.mjs) | 校验匿名会话归属和项目版本。SQLite 保存草稿、运行记录与快照。保存和回滚使用版本检查，更新源码不会自动改写已发布作品。 | [项目生命周期](tests/integration/studio.mjs) |
-| [安全检查与队列](queue.mjs) | `guardInput` 拦截越权请求，`inspect` 识别需要澄清的能力，`scheduler` 管理串行执行、暂停、继续和事件推送。 | [任务与恢复](tests/integration/queue.mjs) |
+| [安全检查](src/agent/intake.mjs) · [队列](queue.mjs) | `guardInput` 拦截越权请求，`inspect` 识别需要澄清的能力，`scheduler` 管理串行执行、暂停、继续和事件推送。 | [任务与恢复](tests/integration/queue.mjs) |
 | [工程约束](project-contract.mjs) | 按业务职责拆分，不限文件数量。生成与修复共用入口、命名和源码总量规则。隔离环境按静态依赖关系区分多余挂载入口与业务模块，保留严格编译和运行检查。 | [生成回归](tests/integration/generation.mjs) |
-| [生成引擎](engine.mjs) | `requestData` 组装角色约束和选区上下文，`streamModel` 解析DeepSeek增量与用量，`engineer` 协调生成、验证和最多 20 轮模型修复。补丁必须唯一定位。 | [生成与修复](tests/integration/generation.mjs) |
+| [生成引擎](engine.mjs) · [流式解析](src/agent/source-stream.mjs) | `requestData` 组装角色约束和选区上下文，`streamModel` 解析DeepSeek增量与用量，`engineer` 协调生成、验证和最多 20 轮模型修复。补丁必须唯一定位。 | [生成与修复](tests/integration/generation.mjs) |
 | [验证入口](check.mjs) · [沙箱执行](verify.mjs) | 限制文件路径和大小，执行类型检查、编译与浏览器交互验证。异常时返回诊断。 | [文件与补丁边界](tests/unit/core.test.mjs) |
 | [预览与运行](runtime.js) · [隔离页面](frame.js) | 在独立 iframe 里运行作品。通过专用消息通道传递浏览器状态与选区信息，工作台与作品隔离。 | [预览与发布](tests/e2e/workbench.cjs) |
 | [H5 模板](h5.mjs) · [PC 模板](pc.mjs) | 内置模板提供提示词、源码和验收步骤。[构建脚本](build-h5.mjs) 生成封面与可克隆快照。点击「发布到模板广场」并确认后，服务端[脱敏](template-snapshot.mjs)、校验并公开当前快照。所有访客可预览和克隆提示词与源码。发布者可在原浏览器的「我的模板」撤下，已克隆的项目不受影响。旧私有模板保持私有。 | [模板一致性](tests/unit/catalog.test.mjs) |
 | [用量查询](quota.mjs) · [费用控制](server.mjs) | 云端计量有效时才显示水位。生成前仅在后台计算预算，收到模型用量后结算，回执缺失时保留待确认记录。 | [DeepSeek与预算](tests/integration/hunyuan.mjs) |
-| [发布与全球探测](server.mjs) | 发布独立快照、核对可选 CDN 内容、经用户确认后执行多地探测。下线后停止提供该站点。 | [模拟多地探测](tests/e2e/workbench.cjs) |
+| [发布](server.mjs) · [全球探测](src/api/regions.mjs) | 发布独立快照、核对可选 CDN 内容、经用户确认后执行多地探测。下线后停止提供该站点。 | [模拟多地探测](tests/e2e/workbench.cjs) |
 | [错误映射](errors.mjs) | 把异常归类为稳定错误码，输出中英文提示和定位信息，自动校对本文错误码表。 | [错误码与文档](tests/unit/errors.mjs) |
 
 ## 核心架构
@@ -185,9 +190,9 @@ flowchart LR
 | 触发时机 | Demo 实际行为 |
 | --- | --- |
 | 启动服务 | [server.mjs](server.mjs) 打开 SQLite，建表并补齐版本记录。同一进程分别监听工作台与作品站点端口。 |
-| 打开工作台 | [app.js](app.js#L2031) 请求 `/api/session`。首次访问设置匿名 Cookie，随后按 URL 进入首页或已有项目。 |
-| 首次提交生成 | [生成接口](server.mjs#L1257) 在事务中预留用量并创建项目，初始版本号为 0。提交成功后启动生成。打开首页不会创建空项目。 |
-| 打开已发布作品 | [站点入口](server.mjs#L954) 校验发布状态。[浏览器运行时](runtime.js) 从 `/s/{id}` 加载入口，再请求 `/data/{id}` 获取快照。生成的 React 应用在隔离页面中启动，按项目读取当前浏览器保存的状态。 |
+| 打开工作台 | [app.js](app.js) 请求 `/api/session`。首次访问设置匿名 Cookie，随后按 URL 进入首页或已有项目。 |
+| 首次提交生成 | [生成接口](server.mjs) 在事务中预留用量并创建项目，初始版本号为 0。提交成功后启动生成。打开首页不会创建空项目。 |
+| 打开已发布作品 | [站点入口](server.mjs) 校验发布状态。[浏览器运行时](runtime.js) 从 `/s/{id}` 加载入口，再请求 `/data/{id}` 获取快照。生成的 React 应用在隔离页面中启动，按项目读取当前浏览器保存的状态。 |
 
 发布使用共享站点服务，每个作品拥有独立链接。默认不为作品开通后端或数据库。正式版的[站点访问链路](production/README.md#发布后的站点访问)单独说明普通发布和全球发布。
 
@@ -350,17 +355,17 @@ node production/runtime.test.mjs
 
 错误码 | 中文 | English | 排查位置
 ---|---|---|---
-SEC_001 | 提示词不符合安全标准，禁止探测运行环境或获取受保护信息。请描述要开发的网页功能。 | Security check rejected the request for protected system information. Describe the web feature you want. | queue.mjs · guardInput，运行环境与敏感信息
-SEC_002 | 提示词不符合安全标准，检测到试图更改安全指令或提取内部提示词。请修改需求。 | Security check rejected an attempt to override instructions or reveal internal prompts. Revise your request. | queue.mjs · guardInput，提示词注入检查
-SCOPE_002 | 无法读取本机或服务器的数据库与文件。可明确要求制作示例数据网页。 | Cannot access local or server databases or files. Explicitly request a sample-data app. | queue.mjs · assertScope，提交前能力检查
-REPAIR_001 | 自动修复补丁无效，未应用修改 | Invalid repair patch. No changes applied. | engine.mjs · patchSource，检查返回结构和字段
-REPAIR_002 | 补丁无法唯一定位，未应用修改 | Patch ranges overlap or cannot be located uniquely. | engine.mjs · 补丁定位与重叠校验
-TEMPLATE_001 | 发现疑似密钥或密码，请从源码或模板信息中移除后再试。 | Remove possible credentials from the source or template fields. | server.mjs · 模板凭据检测
+SEC_001 | 提示词不符合安全标准，禁止探测运行环境或获取受保护信息。请描述要开发的网页功能。 | Security check rejected the request for protected system information. Describe the web feature you want. | src/agent/intake.mjs · guardInput，运行环境与敏感信息
+SEC_002 | 提示词不符合安全标准，检测到试图更改安全指令或提取内部提示词。请修改需求。 | Security check rejected an attempt to override instructions or reveal internal prompts. Revise your request. | src/agent/intake.mjs · guardInput，提示词注入检查
+SCOPE_002 | 无法读取本机或服务器的数据库与文件。可明确要求制作示例数据网页。 | Cannot access local or server databases or files. Explicitly request a sample-data app. | src/agent/intake.mjs · assertScope，提交前能力检查
+REPAIR_001 | 自动修复补丁无效，未应用修改 | Invalid repair patch. No changes applied. | src/agent/patches.mjs · patchSource，检查返回结构和字段
+REPAIR_002 | 补丁无法唯一定位，未应用修改 | Patch ranges overlap or cannot be located uniquely. | src/agent/patches.mjs · 补丁定位与重叠校验
+TEMPLATE_001 | 发现疑似密钥或密码，请从源码或模板信息中移除后再试。 | Remove possible credentials from the source or template fields. | template-snapshot.mjs · 模板凭据检测
 TEMPLATE_002 | 个人模板已达 20 个，请先移除不再需要的模板。 | Remove an unused template before adding another. | server.mjs · 个人模板容量
-PLAN_001 | 需求需要额外的数据或权限，请先说明可用的数据和允许的实现方式。 | Specify available data and allowed capabilities. | engine.mjs · 规划范围
+PLAN_001 | 需求需要额外的数据或权限，请先说明可用的数据和允许的实现方式。 | Specify available data and allowed capabilities. | src/agent/planning.mjs · 规划范围
 SOURCE_002 | 文件路径越界或入口冲突，请检查工程结构 | Unsafe path or ambiguous application entry. Check project structure. | project-contract.mjs · 虚拟路径与入口
 SOURCE_001 | 工程文件不完整或超出限制，请重试生成 | Incomplete project or file limit exceeded. Retry generation. | engine.mjs / check.mjs · 工程文件协议
-PLAN_002 | 规划或验收步骤仍不完整，请查看诊断后重试。 | Plan or acceptance steps incomplete. Check diagnostics and retry. | engine.mjs · validatePlan
+PLAN_002 | 规划或验收步骤仍不完整，请查看诊断后重试。 | Plan or acceptance steps incomplete. Check diagnostics and retry. | src/agent/planning.mjs · validatePlan
 AUTH_001 | 请用原浏览器和工作台地址打开项目 | Open the project in the original browser at the studio address. | server.mjs · Cookie、Origin、项目归属
 SAFE_001 | 请移除不支持的操作或依赖 | Remove unsupported operations or dependencies. | engine.mjs / queue.mjs · 沙箱策略
 SITE_002 | 请刷新项目，确认已有可发布版本后再试 | Refresh the project and check that a version is ready to publish. | server.mjs · 发布版本与构建状态
@@ -373,16 +378,16 @@ DATA_001 | 工作台存储已满，请联系管理员 | Storage full. Contact th
 SCOPE_001 | 项目已更新，请重新圈选 | Project updated. Select the region again. | queue.mjs · 圈选版本与当前 rev
 DATA_002 | 请检查草稿并刷新项目版本 | Check your draft and refresh the project version. | server.mjs · draft、rev
 MODEL_003 | 模型计费不可用，请管理员核对额度、余额和后付费状态 | Model billing unavailable. Check quota, balance and billing status. | TokenHub · HTTP 402
-MODEL_001 | 模型服务限流或额度不足，请稍后重试 | Provider rate limit or quota reached. Try later. | engine.mjs · 上游 HTTP 429、免费额度
+MODEL_001 | 模型服务限流或额度不足，请稍后重试 | Provider rate limit or quota reached. Try later. | src/agent/model-stream.mjs · 上游 HTTP 429、免费额度
 RATE_001 | 请求过于频繁，请稍后重试 | Too many requests. Try again later. | server.mjs · tooFast 站点、构建与探测请求保护
-RATE_002 | 已达到调用次数上限 | Call limit reached. | server.mjs · attempts、全站每日调用上限
-COST_001 | 请核对估算或用量后重试 | Review the estimate or usage before retrying. | server.mjs · 估算、usage、settled
+RATE_002 | 已达到调用次数上限 | Call limit reached. | src/api/suggestions.mjs · attempts、全站每日调用上限
+COST_001 | 请核对估算或用量后重试 | Review the estimate or usage before retrying. | src/api/generation.mjs · usage、settled
 SIZE_002 | 项目源码和修改上下文合计超过 192 KiB，请减少已有源码或分开编辑。 | Project source and edit context exceed 192 KiB. Reduce the source or edit separately. | server.mjs · inputSize，区分已有项目与用户输入
 SIZE_001 | 请精简内容或拆分需求 | Reduce the input or split the request. | server.mjs · 请求大小、上下文和输出长度
-BUILD_003 | 模块依赖不符合工程规范，请查看入口和导入诊断 | Invalid module graph. Check entry and import diagnostics. | verify.mjs · 入口、依赖与导入
+BUILD_003 | 模块依赖不符合工程规范，请查看入口和导入诊断 | Invalid module graph. Check entry and import diagnostics. | src/verify/compiler.mjs · 入口、依赖与导入
 BUILD_001 | 构建失败，请检查代码诊断 | Build failed. Review code diagnostics. | check.mjs / verify.mjs · TypeScript、构建
-BUILD_002 | 交互验证失败，请检查预览 | Interaction checks failed. Inspect the preview. | verify.mjs · 浏览器验收
-MODEL_002 | 模型调用失败，请检查配置或重试 | Model request failed. Check settings or retry. | engine.mjs · 请求、响应格式
+BUILD_002 | 交互验证失败，请检查预览 | Interaction checks failed. Inspect the preview. | src/verify/interactions.mjs · 浏览器验收
+MODEL_002 | 模型调用失败，请检查配置或重试 | Model request failed. Check settings or retry. | src/agent/model-stream.mjs · 请求、响应格式
 RUN_001 | 执行超时或中断，请检查状态 | Execution timed out or was interrupted. Check the task. | queue.mjs · 租约、重启恢复
 INPUT_001 | 请调整需求后重试 | Revise your request and retry. | server.mjs · 能力范围
 INPUT_002 | 请检查输入和选项后重试 | Check your input and selections. | server.mjs / queue.mjs · 参数校验

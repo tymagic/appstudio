@@ -7,6 +7,7 @@ RUN sed -i 's|deb.debian.org|mirrors.cloud.tencent.com|g' /etc/apt/sources.list.
 RUN mkdir -p /socket && chown node:node /socket
 
 COPY verify.mjs frame-html.mjs acceptance.mjs project-contract.mjs ./
+COPY src/verify/ ./src/verify/
 COPY dist/frame.js ./dist/
 USER node
 CMD ["node","--max-old-space-size=290","verify.mjs"]

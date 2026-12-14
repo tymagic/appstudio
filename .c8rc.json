@@ -3,6 +3,8 @@
   "include": [
     "agents.mjs",
     "app.js",
+    "src/**/*.js",
+    "src/**/*.mjs",
     "runtime.js",
     "check.mjs",
     "engine.mjs",

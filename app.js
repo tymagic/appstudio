@@ -1,12 +1,15 @@
 // 工作台只消费服务端确认的任务与版本状态。编辑中的草稿独立保存，不能被进度推送覆盖。
 import { el, btn, render } from './runtime.js'
-import { MAX_REPAIRS, names, encode, delivered, REVIEW_STATUS, MODEL_LABEL } from './agents.mjs'
-const main = document.querySelector('main'),
-  $ = (s) => document.querySelector(s)
-const money = (n) => (n ? '¥' + (n / 1e6).toFixed(5) : '¥0')
+import { MAX_REPAIRS, names, encode, delivered, MODEL_LABEL } from './agents.mjs'
+import { $, money, api, describe, note } from './src/web/client.js'
+import { createQueuePanel } from './src/web/queue-panel.js'
+import { createSelection } from './src/web/selection.js'
+import { historyRun } from './src/web/timeline.js'
+import { templateDialog, globalRelease } from './src/web/release.js'
+import { marketplace } from './src/web/marketplace.js'
+const main = document.querySelector('main')
 let seed = null,
   state,
-  target,
   selected,
   content = {},
   timer,
@@ -16,16 +19,6 @@ let seed = null,
   dirty = false,
   seen = '',
   follow = true
-const describe = (d) => [d.code, d.message || d.error, d.problem].filter(Boolean).join(' · ')
-async function api(op, b) {
-  const r = await fetch(
-    './api/' + op,
-    b ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) } : {},
-  )
-  const d = await r.json()
-  if (!r.ok) throw Object.assign(Error(describe(d)), { code: d.code })
-  return d
-}
 function logo(p) {
   const a = el(p, 'a', undefined, null, 'brand')
   a.href = './'
@@ -42,9 +35,6 @@ function header() {
   const bar = el(main, 'header')
   logo(bar)
   return bar
-}
-function note(s) {
-  if ($('#msg')) $('#msg').textContent = s
 }
 let meterTimer,
   quotaTicket = 0
@@ -191,7 +181,13 @@ function composer(p, compact) {
       label.textContent = idle()
       return
     }
-    const b = { prompt: input.value, seed, pid: state?.pid, rev: target ? selectionRev : state?.rev, target }
+    const b = {
+      prompt: input.value,
+      seed,
+      pid: state?.pid,
+      rev: region.target ? region.revision : state?.rev,
+      target: region.target,
+    }
     label.textContent = '安全检测中…'
     try {
       const result = await api('prepare', b)
@@ -249,6 +245,7 @@ function composer(p, compact) {
       return
     }
     const job = await prepareRequest()
+    const target = region.target
     if (!job || job.prompt !== input.value.trim() || (job.target || null) !== (target || null)) return
     if (
       (target || job.max) &&
@@ -266,19 +263,6 @@ function composer(p, compact) {
       input.disabled = false
     }
   }
-}
-let selectionRev
-function resetTarget() {
-  $('#screen iframe')?.clearMark?.()
-  $('#screen')?.classList.remove('picking')
-  target = null
-  selectionRev = null
-  if (state)
-    $('#prompt').placeholder = state.queue?.tasks.length
-      ? '按 Enter 加入队列，Shift + Enter 换行'
-      : '描述下一步修改…'
-  $('#target').replaceChildren()
-  $('#prompt').oninput()
 }
 // 发布快照与当前工程可不同。访问链接指向线上快照，编辑入口始终打开最新工程。
 function publishedProjects(wrap, projects) {
@@ -318,7 +302,13 @@ async function home() {
   intro.innerHTML =
     '<h1>你想做一个什么<span>产品</span>？</h1><p>用一句话描述想法，和 Agent 一起创建、修改并发布网页。</p>'
   composer(intro, false)
-  await marketplace(wrap)
+  await marketplace(wrap, {
+    setSeed: (value) => {
+      seed = value
+    },
+    stream,
+    confirmGeneration,
+  })
   publishedProjects(wrap, projects)
   if (projects.length) {
     const top = el(wrap, 'div', undefined, null, 'recentTop')
@@ -371,7 +361,6 @@ async function home() {
 }
 let feed,
   syncTimer,
-  queueKey = '',
   syncSerial = 0
 async function stream(job) {
   const { pid } = await api('enqueue', job)
@@ -413,330 +402,13 @@ function listenProject(pid) {
     if (source === feed) note('连接恢复中，任务保留在后台')
   }
 }
-function drawQueue(s) {
-  const root = $('#pending'),
-    q = s.queue
-  if (!q) return
-  const work = $('#work'),
-    screen = $('#screen')
-  const first = q.tasks[0]
-  const idle = !s.active && !s.source && !s.queue.continue
-  work.classList.toggle('waiting', idle)
-  if (idle) {
-    screen.replaceChildren()
-    const symbol = el(screen, 'div')
-    symbol.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/><path d="M8 9h8M8 13h5"/></svg>'
-    el(
-      screen,
-      'strong',
-      q.paused
-        ? '队列已暂停'
-        : first?.status === 'question'
-          ? '等待确认实现方式'
-          : first?.status === 'approval'
-            ? '等待确认执行'
-            : first
-              ? '正在准备需求'
-              : '等待生成',
-    )
-    el(
-      screen,
-      'small',
-      first?.prompt ||
-        (s.runs.at(-1)?.failure ? describe(s.runs.at(-1).failure) : s.runs.at(-1)?.status) ||
-        '输入需求后，应用预览将在这里显示。',
-    )
-  }
-  const task =
-    first &&
-    !s.active &&
-    first.status !== 'running' &&
-    (!q.paused || ['question', 'approval'].includes(first.status))
-      ? first
-      : null
-  const waiting = q.tasks.filter((t) => t.status !== 'running' && t !== task)
-  const current = $('#current')
-  const key = JSON.stringify([s.pid, q.paused, q.reason, waiting, task, q.ahead, s.active])
-  if (key === queueKey) return
-  queueKey = key
-  const folded = root.querySelector('details')?.open === false
-  root.replaceChildren()
-  if (!target)
-    $('#prompt').placeholder =
-      q.tasks.length || q.paused ? '按 Enter 加入队列，Shift + Enter 换行' : '描述下一步修改…'
-  $('#send').textContent = q.tasks.length || q.paused ? '加入队列 ↑' : '发送 ↑'
-  const action = async (op, t, data = {}) => {
-    await api(op, { pid: s.pid, tid: t?.tid, ...data })
-    await refresh(s.pid)
-  }
-  const identity = JSON.stringify([task, q.ahead])
-  if (current.dataset.key !== identity) {
-    current.dataset.key = identity
-    current.replaceChildren()
-    if (task) {
-      el(current, 'div', task.prompt, null, 'bubble')
-      const ask = task.status === 'question',
-        approval = task.status === 'approval'
-      const line = el(
-        current,
-        'details',
-        undefined,
-        null,
-        'timeline ' + (ask || approval ? 'waitingAnswer' : 'busy'),
-      )
-      el(
-        line,
-        'summary',
-        ask
-          ? '产品经理 · 等待回答'
-          : approval
-            ? '产品经理 · 等待批准'
-            : q.ahead > 0
-              ? '等待执行 · 前方 ' + q.ahead + ' 项'
-              : '正在准备需求',
-      )
-      el(
-        line,
-        'div',
-        ask
-          ? '已检查平台支持范围，请确认实现方式。'
-          : approval
-            ? '已更新需求，确认后开始生成。'
-            : '正在等待执行资源，尚未开始生成。',
-        null,
-        'event',
-      )
-      if (task.status === 'delayed') el(current, 'small', 'DeepSeek服务返回 429，稍后自动重试')
-      if (task.status === 'question') {
-        const card = el(current, 'section', undefined, null, 'ask')
-
-        const groups = []
-        for (const question of task.questions) {
-          el(card, 'p', question.text)
-          const list = []
-          for (const option of [...question.options, '其他']) {
-            const label = el(card, 'label'),
-              c = el(label, 'input')
-            c.type = question.multi ? 'checkbox' : 'radio'
-            c.name = question.key
-            c.checked = !list.length
-            let extra
-            if (option === '其他') {
-              extra = el(label, 'input')
-              extra.placeholder = '其他，请输入实现方式'
-              extra.maxLength = 180
-              extra.onfocus = () => (c.checked = true)
-            } else el(label, 'span', option)
-            list.push(() => (c.checked ? (extra ? extra.value.trim() : option) : null))
-          }
-          groups.push([question.key, list])
-        }
-        const foot = el(card, 'nav')
-        btn(foot, '取消任务', () => action('remove', task))
-        btn(
-          foot,
-          '确认并继续',
-          () =>
-            action('answer', task, {
-              answers: Object.fromEntries(groups.map(([k, l]) => [k, l.map((f) => f()).filter(Boolean)])),
-            }),
-          'primary',
-        )
-      }
-      if (task.status === 'approval') {
-        const card = el(current, 'section', undefined, null, 'ask')
-        el(card, 'b', '产品经理 · 请确认本轮需求')
-        el(card, 'p', '将使用最新源码和已确认的需求调用腾讯云 TokenHub，可能产生费用。请勿提交敏感信息。')
-        btn(card, '取消任务', () => action('remove', task))
-        btn(card, '确认并开发', () => action('approve', task, { max: task.cap }), 'primary')
-      }
-
-      if (!ask && !approval) btn(current, '取消任务', () => action('remove', task))
-      $('#chat').scrollTop = current.offsetTop - $('#chat').offsetTop
-    }
-  }
-  if (!waiting.length && (!q.paused || q.continue)) return
-  const box = el(root, 'details')
-  box.open = !folded
-  const bar = el(box, 'summary')
-  el(
-    bar,
-    'strong',
-    q.paused
-      ? '已暂停' + (waiting.length ? ' · 队列 (' + waiting.length + ')' : '')
-      : '队列 (' + waiting.length + ')',
-  )
-  function tool(host, title, icon, fn) {
-    const b = btn(host, icon)
-    b.onclick = async (e) => {
-      e.preventDefault()
-      e.stopPropagation()
-      b.disabled = true
-      try {
-        await fn()
-      } catch (err) {
-        alert(err.message)
-      } finally {
-        b.disabled = false
-      }
-    }
-    b.title = title
-    b.setAttribute('aria-label', title)
-    return b
-  }
-  tool(bar, q.paused ? '恢复队列' : '暂停队列', q.paused ? '▶' : 'Ⅱ', () =>
-    action(q.paused ? 'resume' : 'pause'),
-  )
-  if (waiting.length)
-    tool(bar, '清空等待任务', '×', () => {
-      if (confirm('清空全部等待任务？正在执行的任务不受影响。'))
-        return action('clear', null, { ids: waiting.map((t) => t.tid) })
-    })
-  if (q.paused)
-    el(
-      box,
-      'small',
-      s.draft
-        ? '先保存或撤销草稿，再恢复队列。'
-        : q.failure
-          ? describe(q.failure)
-          : q.reason || '恢复后按顺序继续',
-    )
-  waiting.forEach((task, i) => {
-    const row = el(box, 'div', undefined, null, 'queueRow')
-    el(row, 'small', String(i + 1).padStart(2, '0'))
-    el(row, 'span', task.prompt).title = task.prompt
-    tool(row, '编辑任务', '✎', () => {
-      const promptText = prompt('编辑待办需求', task.prompt)
-      if (promptText?.trim()) return action('edit', task, { prompt: promptText })
-    })
-    tool(row, '删除任务', '×', () => action('remove', task))
-  })
-}
-const expanded = new Map()
-// 按任务保留用户展开状态，进度刷新时不自动打开。
-function renderPlan(row, ev, r) {
-  const key = 'plan:' + r.trace
-  const active = !ev.planComplete && r.status === '进行中'
-  const label = ev.planComplete
-    ? '方案已生成'
-    : !active
-      ? '规划已中断'
-      : ev.planIssue
-        ? '待校正规划格式'
-        : '正在制定实现方案'
-  const toggle = el(row, 'button', '规划 · ' + MODEL_LABEL + ' · ' + label, null, 'planToggle')
-  toggle.classList.toggle('working', active)
-  const body = el(row, 'div', undefined, null, 'planBody')
-  body.id = 'plan-' + r.trace
-  toggle.setAttribute('aria-controls', body.id)
-  const show = (open) => {
-    body.hidden = !open
-    toggle.setAttribute('aria-expanded', String(open))
-  }
-  show(expanded.get(key) ?? false)
-  toggle.onclick = () => {
-    expanded.set(key, body.hidden)
-    show(body.hidden)
-  }
-  if (ev.planTitle) el(body, 'strong', ev.planTitle)
-  if (ev.planSummary) el(body, 'div', ev.planSummary)
-  if (ev.planActions) {
-    el(body, 'small', '验收步骤')
-    const list = el(body, 'ol')
-    for (const action of ev.planActions) el(list, 'li', action)
-    el(body, 'div', '预期显示「' + ev.planExpected + '」')
-  }
-  if (active)
-    el(
-      body,
-      'small',
-      ev.planIssue ||
-        (!ev.planTitle ? '等待模型返回方案…' : !ev.planSummary ? '正在整理页面流程…' : '正在核对验收步骤…'),
-    )
-}
-function historyRun(chat, r) {
-  const log = JSON.parse(r.log)
-  const writes = new Map(log.filter((e) => e.writing).map((e) => [e.writing, e]))
-  // 旧任务只有开始事件。按后续文件和任务终态还原状态，保留真实源码事件用于差异与恢复。
-  const events = log.filter(
-    (e) =>
-      !e.silent &&
-      (!e.writing || writes.get(e.writing) === e) &&
-      !(e.role === '执行' && e.file && writes.has(e.file)) &&
-      (!r.failure || !/^已用 [0-9]+ Tokens$/.test(e.text)),
-  )
-  const user = events[0]
-  if (user) el(chat, 'div', user.text, null, 'bubble')
-  const steps = el(chat, 'details', undefined, null, 'timeline')
-  const busy = r.status === '进行中'
-  steps.classList.add(
-    busy
-      ? 'busy'
-      : r.status === REVIEW_STATUS
-        ? 'review'
-        : r.status === '验证通过'
-          ? 'passed'
-          : r.status === '已停止'
-            ? 'stopped'
-            : 'failed',
-  )
-  steps.open = expanded.get(r.trace) ?? busy
-  steps.addEventListener('click', (e) => {
-    if (e.target.closest('summary')) expanded.set(r.trace, !steps.open)
-  })
-  const labels = { 初始化: '系统', 规划: '产品经理', 执行: '工程师', 验证: '测试工程师', 修复: '工程师' }
-  const last = events.at(-1)
-  const phase =
-    last?.phase === 'coding' && last.writing
-      ? '正在编写 ' + last.writing + '…'
-      : { 初始化: '初始化中…', 规划: '规划中…', 执行: '执行中…', 验证: '验证中…', 修复: '修复中…' }[
-          last?.role
-        ] || '正在处理…'
-  el(
-    steps,
-    'summary',
-    (busy
-      ? phase
-      : r.status === REVIEW_STATUS
-        ? '已生成 · 请确认交互'
-        : r.status === '验证通过'
-          ? '处理完成'
-          : r.status === '已停止'
-            ? '已停止'
-            : '处理遇到问题') +
-      ' · ' +
-      Math.max(0, events.length - 1) +
-      ' 步',
-  )
-  for (const ev of events.slice(1)) {
-    const row = el(steps, 'div', undefined, null, 'event')
-    el(row, 'b', labels[ev.role] || '团队协调')
-    if (ev.at) el(row, 'small', ' · ' + new Date(ev.at).toLocaleTimeString('zh-CN'))
-    if (ev.phase === 'planning') renderPlan(row, ev, r)
-    else if (ev.writing || ev.file?.includes('.')) {
-      const name = ev.writing || ev.file
-      const active = ev === log.at(-1) && ev.phase === 'coding' && busy
-      const interrupted = ev === log.at(-1) && ev.phase === 'coding' && !busy
-      const status = active ? '正在编写' : interrupted ? '写入中断' : '已写入'
-      const link = btn(
-        row,
-        ev.role === '修复' ? ev.text : status + ' ' + name,
-        () => {
-          if (!Object.hasOwn(content, name)) return note('当前版本中没有该文件')
-          follow = false
-          if ($('#work').classList.contains('preview')) view('code')
-          $('#files').reveal(name)
-          showFile(name, active)
-          $('#editor').scrollIntoView({ block: 'nearest' })
-        },
-        'fileJump' + (active ? ' writing' : interrupted ? ' interrupted' : ''),
-      )
-      link.title = '打开 ' + name
-      link.dataset.file = name
-    } else el(row, 'div', ev.role + ' · ' + ev.text)
-  }
+function openTimelineFile(name, active) {
+  if (!Object.hasOwn(content, name)) return note('当前版本中没有该文件')
+  follow = false
+  if ($('#work').classList.contains('preview')) view('code')
+  $('#files').reveal(name)
+  showFile(name, active)
+  $('#editor').scrollIntoView({ block: 'nearest' })
 }
 function workspace(pid) {
   const bar = header()
@@ -859,482 +531,6 @@ function view(c) {
   Array.from($('.tabs').children)
     .slice(0, 3)
     .forEach((b, i) => b.classList.toggle('active', c === ['preview', 'both', 'code'][i]))
-}
-function ink(container, number) {
-  const ring = el(container, 'div', undefined, null, 'handRing')
-  const ns = 'http://www.w3.org/2000/svg',
-    svg = document.createElementNS(ns, 'svg')
-  svg.setAttribute('viewBox', '0 0 200 100')
-  svg.setAttribute('preserveAspectRatio', 'none')
-  ring.append(svg)
-  for (let n = 0; n < 3; n++) {
-    const path = document.createElementNS(ns, 'path'),
-      points = []
-    for (let i = 0; i <= 182; i++) {
-      const a = i * 0.038 - 1.2 + n * 0.43
-      const radius =
-        1 + 0.018 * Math.sin(a * 3 + n) + 0.012 * Math.cos(a * 5 + n) + 0.005 * Math.sin(i * 7 + n)
-      points.push(
-        (i ? 'L' : 'M') +
-          (100 + 99 * Math.cos(a) * radius).toFixed(2) +
-          ' ' +
-          (50 + 48 * Math.sin(a) * radius + 0.46 * Math.sin(i * 2.5 + n)).toFixed(2),
-      )
-    }
-    path.setAttribute('d', points.join(''))
-    path.setAttribute('vector-effect', 'non-scaling-stroke')
-    svg.append(path)
-  }
-  if (number)
-    btn(ring, String(number), () => selectionMode?.show(number - 1)).setAttribute(
-      'aria-label',
-      '查看选区 ' + number,
-    )
-  return ring
-}
-let selectionMode
-// 选区编号只负责关联坐标和修改要求。一次提交绑定同一项目版本，禁止跨版本复用。
-function openSelection() {
-  if (!state?.source || state.active || state.draft || dirty || saving || state.queue.continue)
-    return note('请在生成和保存完成后圈选')
-  if (selectionMode) return
-  const screen = $('#screen'),
-    pid = state.pid,
-    rev = state.rev,
-    previous = $('#work').className
-  resetTarget()
-  view('preview')
-  const shade = el(document.body, 'div', undefined, null, 'selectShade')
-  const dock = el(document.body, 'section', undefined, null, 'regionDock')
-  dock.setAttribute('aria-label', '选区修改清单')
-  const header = el(dock, 'div', undefined, null, 'regionHead')
-  el(header, 'b', '圈选修改')
-  const rows = el(document.body, 'div', undefined, null, 'regionRows')
-  const status = el(dock, 'small', '在预览中点击或拖动，选择要修改的区域。')
-  status.setAttribute('role', 'status')
-  const foot = el(dock, 'div', undefined, null, 'regionFoot')
-  const items = []
-  // 以预览 iframe 为坐标原点，补偿手机视图居中偏移和滚动距离。
-  function paintInk() {
-    screen.querySelectorAll('.handRing').forEach((n) => n.remove())
-    const frame = screen.querySelector('iframe')
-    if (!frame) return
-    const a = frame.getBoundingClientRect(),
-      b = screen.getBoundingClientRect()
-    const occupied = []
-    items.forEach(({ region }, i) => {
-      const [x, y, w, h] = region.slice(3).split(' / ')[0].split(',').map(Number)
-      const ring = ink(screen, i + 1)
-      Object.assign(ring.style, {
-        left: a.left - b.left + x + screen.scrollLeft - 6 + 'px',
-        top: a.top - b.top + y + screen.scrollTop - 5 + 'px',
-        width: Math.max(22, w + 10) + 'px',
-        height: Math.max(22, h + 9) + 'px',
-      })
-      const badge = ring.querySelector('button'),
-        box = badge.getBoundingClientRect()
-      const cx = Math.min(b.right - 15, Math.max(b.left + 15, box.left + 12))
-      const cy = Math.min(b.bottom - 15, Math.max(b.top + 15, box.top + 12))
-      const side = cx > b.left + b.width / 2 ? -1 : 1
-      for (let n = 0; n < 12; n++) {
-        const px = cx + side * (n % 6) * 29,
-          py = cy + (cy > b.top + b.height / 2 ? -29 : 29) * Math.floor(n / 6)
-        if (
-          px < b.left + 12 ||
-          px > b.right - 12 ||
-          occupied.some(([u, v]) => Math.abs(u - px) < 26 && Math.abs(v - py) < 26)
-        )
-          continue
-        occupied.push([px, py])
-        badge.style.transform = 'translate(' + (px - box.left - 12) + 'px,' + (py - box.top - 12) + 'px)'
-        break
-      }
-    })
-  }
-  let editing = -1,
-    busy = false,
-    ticket = 0,
-    pending = false,
-    focused = 0
-  function position() {
-    const card = rows.children[focused],
-      ring = screen.querySelectorAll('.handRing')[focused]
-    if (!card || !ring || pending) return
-    const r = ring.getBoundingClientRect(),
-      w = card.offsetWidth,
-      h = card.offsetHeight
-    const right = r.right + 18 + w < innerWidth - 14,
-      left = r.left > w + 32
-    const x = right ? r.right + 18 : left ? r.left - w - 18 : (r.left + r.right - w) / 2
-    const y = right || left ? r.top - 10 : r.bottom + h + 120 < innerHeight ? r.bottom + 12 : r.top - h - 12
-    card.dataset.side = right ? 'right' : left ? 'left' : 'bottom'
-    card.style.left = Math.max(15, Math.min(innerWidth - w - 15, x)) + 'px'
-    card.style.top = Math.max(16, Math.min(innerHeight - h - 102, y)) + 'px'
-  }
-  const observer = new ResizeObserver(position)
-  window.addEventListener('resize', position)
-  function show(index) {
-    focused = index
-    editing = -1
-    pending = false
-    screen.classList.remove('picking')
-    observer.disconnect()
-    Array.from(rows.children).forEach((n, i) => {
-      n.hidden = i !== index
-      if (i === index) observer.observe(n)
-    })
-    position()
-  }
-
-  function close(force = false) {
-    if (!force && (busy || (items.length && !confirm('退出将放弃未提交的选区修改，确认退出？')))) return
-    ticket++
-    selectionMode = null
-    screen.querySelectorAll('.handRing').forEach((n) => n.remove())
-    document.body.classList.remove('selectMode')
-    shade.remove()
-    dock.remove()
-    rows.remove()
-    observer.disconnect()
-    window.removeEventListener('resize', position)
-    screen.classList.remove('picking')
-    screen.querySelector('iframe')?.clearMark?.()
-    document.removeEventListener('keydown', escape)
-    if ($('#work')) view(previous)
-  }
-  const escape = (e) => {
-    if (e.key === 'Escape') close()
-  }
-  document.addEventListener('keydown', escape)
-  btn(header, '退出', () => close())
-  const again = btn(foot, '＋ 添加选区', () => arm(-1))
-  const send = btn(
-    foot,
-    '提交',
-    async () => {
-      if (!items.length || busy) return
-      if (state.rev !== rev || state.pid !== pid || state.active || dirty) {
-        status.textContent = '项目已变化，请退出并重新圈选'
-        return
-      }
-      const empty = items.findIndex((i) => !i.text.trim())
-      if (empty >= 0) {
-        show(empty)
-        rows.children[empty].querySelector('textarea').focus()
-        status.textContent = '请填写第 ' + (empty + 1) + ' 处修改要求'
-        return
-      }
-      const prompt = items.map((i, n) => n + 1 + '. ' + i.text.trim()).join('\n')
-      const target =
-        items.length === 1 ? items[0].region : JSON.stringify(items.map((i, n) => [n + 1, i.region]))
-      busy = true
-      dock.inert = true
-      rows.inert = true
-      try {
-        status.textContent = '安全检查中…'
-        const job = await api('prepare', { pid, rev, prompt, target })
-        if (job.later || job.questions?.length) {
-          status.textContent = '请先处理队列或明确可支持的网页修改'
-          return
-        }
-        if (!confirm('提交 ' + items.length + ' 处修改，合并为一个版本，确认提交？')) return
-        await api('enqueue', job)
-        close(true)
-        await refresh(pid)
-      } catch (e) {
-        status.textContent = e.message
-      } finally {
-        busy = false
-        dock.inert = false
-        rows.inert = false
-      }
-    },
-    'primary',
-  )
-  function arm(index) {
-    if (busy) return
-    editing = index
-    pending = true
-    ticket++
-    for (const c of rows.children) c.hidden = true
-    screen.classList.add('picking')
-    status.textContent = index < 0 ? '拖动框选或点击组件，Esc 退出' : '请重新圈选第 ' + (index + 1) + ' 项'
-  }
-  function draw() {
-    paintInk()
-    rows.replaceChildren()
-    items.forEach((item, index) => {
-      const card = el(rows, 'section', undefined, null, 'regionCard')
-      const top = el(card, 'div', undefined, null, 'regionHead')
-      const text = el(top, 'strong', index + 1 + ' · ' + item.label)
-      text.title = item.region
-      btn(top, '重选', () => arm(index))
-      btn(top, '删除', () => {
-        items.splice(index, 1)
-        editing = -1
-        focused = Math.max(0, index - 1)
-        draw()
-        if (!items.length) arm(-1)
-      })
-      const suggestions = el(card, 'div', undefined, null, 'regionIdeas')
-      const input = el(card, 'textarea')
-      input.placeholder = '输入修改要求，或选择上方建议'
-      input.value = item.text
-      input.maxLength = 180
-      input.setAttribute('aria-label', '选区 ' + (index + 1) + ' 修改要求')
-      input.oninput = () => {
-        item.text = input.value
-      }
-      item.suggest = () => {
-        suggestions.replaceChildren()
-        if (item.message) el(suggestions, 'small', item.message)
-        for (const idea of item.ideas)
-          btn(suggestions, idea, () => {
-            if (!input.value.includes(idea))
-              input.value = (input.value.trim() ? [input.value, idea].join('，') : idea).slice(0, 180)
-            item.text = input.value
-            input.focus()
-          })
-      }
-      item.suggest()
-    })
-    send.disabled = !items.length
-    send.textContent = '提交'
-    show(focused)
-    again.disabled = items.length >= 6
-  }
-  async function accept(region) {
-    if (!region || state.rev !== rev) {
-      status.textContent = '未选中有效内容，请重新圈选'
-      return
-    }
-    if (editing < 0 && items.length >= 6) {
-      status.textContent = '一次最多提交 6 处修改'
-      return
-    }
-    const index = editing < 0 ? items.length : editing
-    const item = {
-      region,
-      text: items[index]?.text || '',
-      ideas: [],
-      label: /BUTTON|btn/.test(region) ? '按钮' : /INPUT|TEXTAREA/.test(region) ? '表单' : '页面区域',
-      message: hy ? 'DeepSeek正在分析选区…' : '',
-    }
-    items[index] = item
-    editing = -1
-    pending = false
-    focused = index
-    screen.classList.remove('picking')
-    draw()
-    rows.scrollTop = rows.scrollHeight
-    status.textContent = ''
-    if (!hy) return
-    try {
-      const r = await api('suggest', { pid, rev, target: region })
-      item.ideas = r.items
-      item.message = ''
-    } catch {
-      item.message = '暂无建议，可以直接输入。'
-    }
-    if (items.includes(item) && dock.isConnected) item.suggest()
-  }
-  selectionMode = {
-    close,
-    accept,
-    rev,
-    show,
-    get busy() {
-      return busy
-    },
-    query() {
-      const id = ++ticket
-      return (region) => {
-        if (ticket === id && !busy && dock.isConnected) accept(region)
-      }
-    },
-  }
-  document.body.classList.add('selectMode')
-  draw()
-  arm(-1)
-}
-function pick(screen) {
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !selectionMode && (target || screen.classList.contains('picking'))) {
-      rect?.remove()
-      rect = null
-      resetTarget()
-    }
-  })
-  screen.onpointercancel = () => {
-    rect?.remove()
-    rect = null
-  }
-
-  let rect, x, y
-  screen.addEventListener(
-    'pointerdown',
-    (e) => {
-      if (
-        !e.isPrimary ||
-        e.button !== 0 ||
-        e.target.closest('.handRing button') ||
-        selectionMode?.busy ||
-        (!selectionMode && !screen.classList.contains('picking'))
-      )
-        return
-      e.preventDefault()
-      screen.setPointerCapture(e.pointerId)
-      x = e.clientX
-      y = e.clientY
-      rect = ink(screen)
-      rect.classList.add('drawing')
-    },
-    true,
-  )
-  screen.onpointermove = (e) => {
-    if (rect)
-      Object.assign(rect.style, {
-        left: Math.min(x, e.clientX) + 'px',
-        top: Math.min(y, e.clientY) + 'px',
-        width: Math.abs(e.clientX - x) + 'px',
-        height: Math.abs(e.clientY - y) + 'px',
-      })
-  }
-  screen.onpointerup = (e) => {
-    if (!rect) return
-    rect.remove()
-    rect = null
-    const parts = [...screen.querySelectorAll('[data-part]')].filter((n) => {
-      const r = n.getBoundingClientRect()
-      return (
-        r.left <= Math.max(x, e.clientX) &&
-        r.right >= Math.min(x, e.clientX) &&
-        r.top <= Math.max(y, e.clientY) &&
-        r.bottom >= Math.min(y, e.clientY)
-      )
-    })
-    const frame = screen.querySelector('iframe')
-    if (frame?.query) {
-      const r = frame.getBoundingClientRect()
-      const left = Math.max(0, Math.min(x, e.clientX) - r.left),
-        top = Math.max(0, Math.min(y, e.clientY) - r.top)
-      const rev = state.rev
-      const accept = selectionMode?.query()
-      frame.query(
-        left,
-        top,
-        Math.max(1, Math.min(r.width, Math.max(x, e.clientX) - r.left) - left),
-        Math.max(1, Math.min(r.height, Math.max(y, e.clientY) - r.top) - top),
-        (selection) => {
-          if (accept) {
-            frame.clearMark?.()
-            return accept(selection)
-          }
-          if (!selection || rev !== state.rev) {
-            note('未选中有效内容，请重新圈选')
-            return
-          }
-          screen.classList.remove('picking')
-          target = selection
-          selectionRev = rev
-          const panel = $('#target')
-          panel.replaceChildren()
-          const input = $('#prompt')
-          input.placeholder = '只改选区，例如加上库存提醒…'
-          const button = /BUTTON|button|btn/.test(target),
-            form = /INPUT|FORM|TEXTAREA|SELECT/.test(target)
-          const title = el(panel, 'strong', form ? '表单区域' : button ? '操作区域' : '页面选区')
-          title.title = selection
-          btn(panel, '重新圈选', () => $('.tabs button:nth-child(4)').click())
-          btn(panel, '取消', resetTarget)
-          const list = el(panel, 'div', undefined, null, 'choices')
-          function options(items) {
-            list.replaceChildren()
-            for (const text of items)
-              btn(list, text, () => {
-                if (!input.value.includes(text)) input.value += (input.value.trim() ? '，' : '') + text
-                input.oninput()
-                input.focus()
-              })
-          }
-          if (hy) {
-            const info = el(panel, 'small', 'DeepSeek正在分析选区…', null, 'busyHint')
-            info.setAttribute('role', 'status')
-            setTimeout(async () => {
-              if (!info.isConnected || target !== selection) return
-              if (rev !== state.rev) {
-                info.classList.remove('busyHint')
-                info.textContent = '项目已更新，请重新圈选'
-                return
-              }
-              try {
-                const result = await api('suggest', { pid: state.pid, rev, target: selection })
-                if (!info.isConnected || target !== selection) return
-                if (rev !== state.rev) {
-                  info.classList.remove('busyHint')
-                  info.textContent = '项目已更新，请重新圈选'
-                  return
-                }
-                options(result.items)
-                info.textContent = result.cached
-                  ? 'DeepSeek建议 · 已复用'
-                  : 'DeepSeek建议 · ' + result.tokens + ' Tokens · 折合 ' + money(result.cost)
-              } catch (e) {
-                info.textContent = e.message + '，可继续手动修改'
-              } finally {
-                info.classList.remove('busyHint')
-                refreshQuota()
-              }
-            }, 350)
-          }
-          input.oninput()
-          input.focus()
-        },
-      )
-      return
-    }
-    if (parts.length !== 1) {
-      note('请仅选中一个组件')
-      return
-    }
-    screen.classList.remove('picking')
-    const n = parts[0]
-    target = n.dataset.part
-    selectionRev = state.rev
-    const panel = $('#target')
-    panel.replaceChildren()
-    el(panel, 'strong', names[target])
-    btn(panel, '取消', () => {
-      resetTarget()
-      note('已取消')
-    })
-    const suggestions = {
-      header: ['标题居中', '标题放大'],
-      gallery: ['悬停显示标题，点击打开大图', '手机每行两张'],
-      tasks: ['增加优先级字段', '添加备注字段'],
-      quote: ['增加 6% 税率', '取消折扣'],
-      timer: ['改为 15 分钟'],
-      page: ['加大圆角'],
-    }
-    if (!hy)
-      for (const text of [...suggestions[target], '改为蓝色'])
-        btn(panel, text, () => {
-          $('#prompt').value = text
-          $('#prompt').oninput()
-        })
-    $('#prompt').oninput()
-    $('#prompt').focus()
-  }
-  screen.addEventListener(
-    'click',
-    (e) => {
-      if (screen.classList.contains('picking') || target) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
-    },
-    true,
-  )
 }
 let mirror, loading
 const filename = (k) => (k.includes('.') ? k : k + '.json')
@@ -1618,275 +814,6 @@ async function save() {
     note(err.message)
   }
 }
-function templateDialog(s) {
-  const dialog = el(document.body, 'dialog', undefined, null, 'templateDialog')
-  dialog.setAttribute('aria-label', '发布到模板广场')
-  const header = el(dialog, 'div', undefined, null, 'templateTop')
-  el(header, 'h2', '发布到模板广场')
-  const close = btn(header, '关闭', () => dialog.close())
-  const intro = el(
-    dialog,
-    'p',
-    '所有访客都能查看和克隆模板的提示词与源码。发布的是当前版本的独立副本，原项目保持私有。',
-  )
-  const form = el(dialog, 'form')
-  const name = el(el(form, 'label', '模板名称'), 'input')
-  name.maxLength = 36
-  name.required = true
-  name.value = JSON.parse(s.source).header.title.slice(0, 36)
-  const promptBox = el(el(form, 'label', '默认提示词'), 'textarea')
-  promptBox.maxLength = 1200
-  promptBox.required = true
-  promptBox.value = (JSON.parse(s.runs[0]?.log || '[]')[0]?.text || name.value).slice(0, 1200)
-  el(form, 'small', '自动替换常见邮箱、手机号和身份证号。请自行核对姓名、地址和其他私密内容。')
-  const flow = el(dialog, 'ol', undefined, null, 'templateFlow')
-  flow.hidden = true
-  const stages = ['个人信息脱敏', '敏感凭据检查', '构建与安全校验', '发布至模板广场']
-  const rows = stages.map((name, i) => {
-    const item = el(flow, 'li')
-    const icon = el(item, 'span', String(i + 1))
-    const body = el(item, 'div')
-    el(body, 'b', name)
-    const detail = el(body, 'small', '等待中')
-    return { item, icon, detail }
-  })
-  const info = el(dialog, 'p', undefined, null, 'templateStatus')
-  info.setAttribute('role', 'status')
-  const actions = el(dialog, 'nav')
-  const submit = el(actions, 'button', '确认公开发布', null, 'primary')
-  const view = btn(actions, '查看模板广场 ↗', () => location.assign('./?tab=community'))
-  view.hidden = true
-  let busy = false,
-    index = 0
-  dialog.oncancel = (e) => {
-    if (busy) e.preventDefault()
-  }
-  dialog.onclose = () => dialog.remove()
-  const paint = (i, cls, text) => {
-    const { item, icon, detail } = rows[i]
-    item.className = cls
-    icon.textContent = cls === 'done' ? '✓' : cls === 'error' ? '!' : String(i + 1)
-    detail.textContent = text
-  }
-  async function start(e) {
-    e.preventDefault()
-    if (busy || !form.reportValidity()) return
-    if (!name.value.trim() || !promptBox.value.trim()) {
-      info.textContent = '请填写名称和提示词'
-      return
-    }
-    busy = true
-    index = 0
-    submit.disabled = true
-    close.disabled = true
-    submit.textContent = '处理中…'
-    form.hidden = true
-    flow.hidden = false
-    info.textContent = ''
-    rows.forEach((_, i) => paint(i, '', '等待中'))
-    paint(0, 'running', '准备模板副本…')
-    try {
-      const res = await fetch('./api/template-save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson' },
-        body: JSON.stringify({
-          pid: s.pid,
-          rev: s.rev,
-          publish: true,
-          title: name.value.trim(),
-          prompt: promptBox.value.trim(),
-        }),
-      })
-      if (!res.ok) throw Error(describe(await res.json()))
-      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
-      let pending = '',
-        result
-      for (;;) {
-        const chunk = await reader.read()
-        if (chunk.done) break
-        pending += chunk.value
-        const lines = pending.split('\n')
-        pending = lines.pop()
-        for (const line of lines) {
-          if (!line.trim()) continue
-          const data = JSON.parse(line)
-          if (data.code) throw Error(describe(data))
-          if (data.id) {
-            result = data
-            continue
-          }
-          if (data.index > 0) {
-            await new Promise((resolve) => setTimeout(resolve, 170))
-            paint(data.index - 1, 'done', data.detail)
-          }
-          index = data.index
-          paint(
-            index,
-            'running',
-            ['扫描模板副本…', '检查疑似密钥和密码…', '在隔离环境中验证…', '正在发布到模板广场…'][index],
-          )
-        }
-      }
-      if (!result) throw Error('连接中断，请先检查模板广场')
-      paint(3, 'done', '已发布 · 所有人可见')
-      intro.textContent = '「' + result.title + '」已发布到模板广场'
-      info.textContent = '可直接克隆，或编辑提示词后创建新项目。'
-      submit.hidden = true
-      view.hidden = false
-      note('模板已公开发布')
-    } catch (err) {
-      paint(index, 'error', '未完成')
-      info.textContent = err.message
-      form.hidden = false
-      submit.textContent = '重新公开发布'
-    } finally {
-      busy = false
-      close.disabled = false
-      submit.disabled = false
-    }
-  }
-  submit.onclick = start
-  form.onsubmit = start
-  dialog.showModal()
-  name.focus()
-}
-function globalRelease(s) {
-  if (dirty || s.draft || saving) return note('请先保存并验证草稿')
-  const pending = JSON.parse(s.source)?.interactionPending
-  const d = el(document.body, 'dialog', undefined, null, 'templateDialog world')
-  d.setAttribute('aria-label', '全球发布')
-  const head = el(d, 'div', undefined, null, 'templateTop')
-  el(head, 'h2', '全球发布')
-  const close = btn(head, '关闭', () => d.close())
-  el(
-    d,
-    'p',
-    (pending ? '部分交互未通过自动确认，建议先在预览中试用。' : '') +
-      '将 V' +
-      s.versions[0].num +
-      ' 发布至广州公网源站。任何持链接者都可访问。配置 CDN 后将检查加速域名与源站版本。',
-  )
-  const flow = el(d, 'ol', undefined, null, 'templateFlow')
-  const steps = [
-    '检查构建版本',
-    '发布公网快照',
-    'EdgeOne CDN 接入与回源',
-    '边缘缓存刷新与预热',
-    '全球访问检测',
-  ].map((name, i) => {
-    const row = el(flow, 'li'),
-      badge = el(row, 'span', String(i + 1)),
-      body = el(row, 'div')
-    el(body, 'b', name)
-    const text = el(body, 'small', '等待中')
-    return (cls, msg) => {
-      row.className = cls
-      badge.textContent = cls === 'done' ? '✓' : cls === 'error' ? '!' : String(i + 1)
-      text.textContent = msg
-    }
-  })
-  const grid = el(d, 'div', undefined, null, 'regionGrid')
-  const labels = { SG: '新加坡', DE: '德国', US: '美国', AU: '澳大利亚' }
-  const cells = {}
-  for (const [key, name] of Object.entries(labels)) {
-    const cell = el(grid, 'div')
-    el(cell, 'b', name)
-    cells[key] = el(cell, 'small', '待检测')
-  }
-  const link = el(d, 'a')
-  link.target = '_blank'
-  link.rel = 'noopener'
-  const info = el(
-    d,
-    'p',
-    '确认后将公开链接提交给 Globalping，检测结果可能公开。每个地区抽测一个节点，仅验证页面 HTTP 响应。',
-  )
-  info.setAttribute('role', 'status')
-  const foot = el(d, 'nav')
-  const action = btn(foot, '确认全球发布', run, 'primary')
-  let published,
-    busy = false
-  d.oncancel = (e) => {
-    if (busy) e.preventDefault()
-  }
-  d.onclose = () => d.remove()
-  d.showModal()
-  async function run() {
-    busy = true
-    close.disabled = true
-    let stage = 0
-    try {
-      if (!published) {
-        steps[0]('running', '正在核对版本…')
-        const current = await api('get', { pid: s.pid })
-        if (current.active || current.rev !== s.rev || current.draft || dirty)
-          throw Error('版本变化，请关闭后刷新项目')
-        steps[0]('done', 'V' + s.versions[0].num + ' · ' + (pending ? REVIEW_STATUS : '已构建'))
-        stage = 1
-        steps[1]('running', '正在发布…')
-        published = await api('publish', { pid: s.pid, rev: s.rev })
-        steps[1]('done', '广州 · 已公开')
-        link.href = published.url
-        link.textContent = published.url
-        await refresh(s.pid)
-      }
-      stage = 2
-      steps[2]('running', '检查域名与发布版本…')
-      const edge = await api('edge', { pid: s.pid, rev: published.rev })
-      steps[2](edge.status === 'ready' ? 'done' : edge.status, edge.message)
-      steps[3]('skipped', '未接入批量刷新与预热 API')
-      link.href = edge.url || published.url
-      link.textContent = link.href
-      stage = 4
-      steps[4]('running', edge.url ? '检测 CDN 访问…' : '检测源站访问…')
-      for (const c of Object.values(cells)) {
-        c.textContent = '检测中…'
-        c.className = ''
-      }
-      const r = await fetch('./api/regions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pid: s.pid, rev: published.rev, consent: true, edge: !!edge.url }),
-      })
-      if (!r.ok) throw Error(describe(await r.json()))
-      let buf = '',
-        done = false
-      const successes = new Set()
-      const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
-      for (;;) {
-        const chunk = await reader.read()
-        if (chunk.done) break
-        buf += chunk.value
-        const lines = buf.split('\n')
-        buf = lines.pop()
-        for (const line of lines) {
-          const data = JSON.parse(line)
-          if (data.warning) throw Error(data.warning)
-          if (data.done) done = true
-          for (const item of data.regions || []) {
-            const cell = cells[item.country]
-            cell.className = item.status === 200 ? 'reachable' : 'unavailable'
-            cell.textContent = item.status
-              ? 'HTTP ' + item.status + (item.ms != null ? ' · ' + item.ms + ' ms' : '')
-              : '未连通'
-            if (item.status === 200) successes.add(item.country)
-          }
-        }
-      }
-      if (!done) throw Error('检测中断，请稍后重试')
-      steps[4](successes.size === 4 ? 'done' : 'error', successes.size + ' / 4 个地区响应正常')
-      info.textContent = '已发布。地区检测仅反映本次抽样结果，可随时下线。'
-    } catch (e) {
-      steps[stage]('error', stage === 4 ? '部分地区尚未确认' : '操作中断')
-      info.textContent = (published ? '已发布，' : '') + e.message
-    } finally {
-      for (const c of Object.values(cells)) if (c.textContent === '检测中…') c.textContent = '未取得结果'
-      action.textContent = published ? '重新检测' : '重试发布'
-      busy = false
-      close.disabled = false
-    }
-  }
-}
 function controls(s) {
   const nav = $('#tools')
   nav.replaceChildren()
@@ -1940,7 +867,7 @@ function controls(s) {
       templateDialog(s)
     })
   if (s.source) btn(nav, s.url ? '更新发布' : '发布上线', () => release(true), 'primary')
-  if (s.source) btn(nav, '全球发布', () => globalRelease(s), 'globe')
+  if (s.source) btn(nav, '全球发布', () => globalRelease(s, { isDirty, isSaving, refresh }), 'globe')
 }
 async function refresh(pid) {
   const ticket = ++syncSerial
@@ -1957,7 +884,7 @@ async function refresh(pid) {
   if (state?.active !== s.active || state?.runs?.at(-1)?.log !== s.runs.at(-1)?.log) refreshQuota()
   const changed = state?.source !== s.source
   state = s
-  if (target && selectionRev !== s.rev) {
+  if (region.target && region.revision !== s.rev) {
     note('项目已更新，请重新圈选')
   }
   drawQueue(s)
@@ -1985,7 +912,7 @@ async function refresh(pid) {
     chat.replaceChildren()
     for (const r of s.runs) {
       const events = JSON.parse(r.log)
-      historyRun(chat, r)
+      historyRun(chat, r, openTimelineFile)
       const cost = r.settled
         ? ([MODEL_LABEL, '混元 Hy4 Flash'].includes(events[0]?.model) ? '标价折合 ' : '') + money(r.price)
         : '用量待确认'
@@ -2097,6 +1024,11 @@ window.onbeforeunload = (e) => {
   }
 }
 const { hy, site } = await api('session')
+const isDirty = () => dirty,
+  isSaving = () => saving
+const region = createSelection({ getState: () => state, isDirty, isSaving, view, refresh, refreshQuota, hy })
+const { resetTarget, openSelection, pick } = region
+const drawQueue = createQueuePanel({ refresh, hasTarget: () => !!region.target })
 window.previewHost = site
 if (location.hash.length > 1) workspace(location.hash.slice(1))
 else await home()
@@ -2124,148 +1056,4 @@ function highlight(ev) {
   edit.setSelectionRange(pos, pos + next[i].length)
   edit.scrollTop = Math.max(0, (i - 3) * 23)
   edit.title = ev.file + '.json · 第 ' + (i + 1) + ' 行'
-}
-async function marketplace(wrap) {
-  let catalog = await api('templates', {}),
-    category =
-      { mine: '我的模板', community: '社区模板' }[new URLSearchParams(location.search).get('tab')] || '全部'
-  const top = el(wrap, 'div', undefined, null, 'heading')
-  el(top, 'h2', '模板广场')
-  const search = el(top, 'input')
-  search.placeholder = '搜索模板与提示词'
-  search.type = 'search'
-  const cats = el(wrap, 'nav', undefined, null, 'categories')
-  const gallery = el(wrap, 'div', undefined, null, 'cards')
-  for (const cat of ['全部', 'PC 网页', 'Web H5', '社区模板', '我的模板'])
-    btn(cats, cat, () => {
-      category = cat
-      draw()
-    })
-  search.oninput = draw
-  function edit(t, custom = t.prompt) {
-    const input = $('#prompt')
-    seed = t.id
-    input.value = custom
-    input.dispatchEvent(new Event('input'))
-    const chip = $('#target')
-    chip.replaceChildren()
-    el(chip, 'strong', '克隆自 · ' + t.title)
-    btn(chip, '× 取消', () => {
-      seed = null
-      chip.replaceChildren()
-      input.value = ''
-      input.dispatchEvent(new Event('input'))
-    })
-    input.focus()
-    input.setSelectionRange(custom.length, custom.length)
-  }
-  async function use(t, prompt = t.prompt) {
-    const q = await api('prepare', { prompt, seed: t.id })
-    if (q.max && !(await confirmGeneration(q))) return
-    await stream(q)
-  }
-  async function preview(t) {
-    let source = t.source
-    if (!source) {
-      try {
-        source = (await api('template-preview', { id: t.id })).source
-      } catch (err) {
-        note(err.message)
-        return
-      }
-    }
-    const dlg = el(
-      document.body,
-      'dialog',
-      undefined,
-      null,
-      t.group === 'PC 网页' ? 'inspector desktopPreview' : 'inspector',
-    )
-    const panel = el(dlg, 'div', undefined, null, 'product')
-    const info = el(dlg, 'section')
-    const top = el(info, 'nav')
-    el(top, 'h2', t.title)
-    btn(top, '关闭', () => dlg.close())
-    el(info, 'small', '交互预览 · 演示数据不会复制到新项目')
-    const editor = el(info, 'textarea')
-    editor.value = t.prompt
-    editor.maxLength = 1200
-    editor.setAttribute('aria-label', '模板提示词')
-    btn(
-      info,
-      '克隆并创建',
-      async () => {
-        const text = editor.value.trim()
-        if (!text) return
-        dlg.close()
-        await use(t, text)
-      },
-      'primary',
-    )
-    btn(info, '编辑提示词', () => {
-      dlg.close()
-      edit(t, editor.value)
-    })
-    dlg.onclose = () => dlg.remove()
-    dlg.showModal()
-    render(JSON.parse(source), 'sandbox-' + t.id, panel)
-  }
-  function draw() {
-    gallery.replaceChildren()
-    Array.from(cats.children).forEach((n) => n.classList.toggle('active', n.textContent === category))
-    for (const t of catalog) {
-      const h = t.source ? JSON.parse(t.source).header : { title: t.heading || t.title, color: t.color },
-        type = h.type || 'community',
-        own = !!t.mine,
-        group = t.shared ? '社区模板' : t.group
-      if (category !== '全部' && (category === '我的模板' ? !own : category !== group)) continue
-      if (!(t.title + t.prompt + h.title).toLowerCase().includes(search.value.trim().toLowerCase())) continue
-      const card = el(gallery, 'article', undefined, null, 'card')
-      const thumb = btn(card, '', () => preview(t), 'thumb ' + type)
-      thumb.setAttribute('aria-label', '预览 ' + t.title)
-      if (t.cover) {
-        const img = el(thumb, 'img')
-        img.src = '.' + t.cover
-        img.alt = ''
-        img.loading = 'lazy'
-      } else {
-        const box = el(thumb, 'div')
-        el(box, 'b', h.title).style.color = h.color
-        el(box, 'small', t.prompt.slice(0, 52))
-      }
-      el(thumb, 'span', '交互预览 ↗')
-      const title = el(card, 'div', undefined, null, 'heading')
-      el(title, 'h3', t.title)
-      el(title, 'small', own ? (t.shared ? '我发布的 · 公开' : '仅自己可见') : group)
-      const actions = el(card, 'nav')
-      btn(actions, '直接使用', () => use(t))
-      btn(actions, '编辑提示词', () => edit(t), 'quiet')
-      btn(actions, '克隆', () => preview(t), 'quiet')
-      if (own)
-        btn(
-          actions,
-          t.shared ? '撤下' : '移除',
-          async () => {
-            if (
-              confirm(
-                t.shared ? '从模板广场撤下？已克隆的项目将保留。' : '移除这个模板？已创建的项目将保留。',
-              )
-            ) {
-              await api('template-remove', { id: t.id })
-              catalog = catalog.filter((x) => x.id !== t.id)
-              draw()
-            }
-          },
-          'quiet',
-        )
-    }
-    if (!gallery.childElementCount)
-      el(
-        gallery,
-        'p',
-        category === '我的模板' ? '在工作台点击「发布到模板广场」即可在此复用。' : '未找到匹配的模板。',
-      )
-  }
-  draw()
-  if (category !== '全部') top.scrollIntoView({ block: 'start' })
 }

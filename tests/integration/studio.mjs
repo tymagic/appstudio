@@ -92,6 +92,10 @@ try {
   assert.equal(live.pendingChanges, 0)
   assert.deepEqual(await post('list', { summary: true }, 200, 'studio=' + 'a'.repeat(48)), [])
   assert.equal((await fetch(site + '/api/session')).status, 404)
+  // 作品域不能读取工作台模块，两个域均不能下载服务端代码。
+  assert.equal((await fetch(origin + '/src/web/client.js')).status, 200)
+  assert.equal((await fetch(site + '/src/web/client.js')).status, 404)
+  for (const host of [site, origin]) assert.equal((await fetch(host + '/src/api/generation.mjs')).status, 404)
   await post('offline', { ...ref, rev: published.rev })
   assert.equal((await fetch(published.url)).status, 410)
   assert.equal((await post('list', { summary: true }))[0].url, null)

@@ -12,8 +12,9 @@ export async function finish(page) {
   if (!dir) return
   const result = []
   for (const { url, functions } of await page.coverage.stopJSCoverage()) {
-    if (!/^http:\/\/127\.0\.0\.1:\d+\/(app\.js|agents\.mjs|runtime\.js)$/.test(url)) continue
-    result.push({ url: pathToFileURL(join(process.cwd(), url.split('/').at(-1))).href, functions })
+    if (!/^http:\/\/127\.0\.0\.1:\d+\/(app\.js|agents\.mjs|runtime\.js|src\/web\/[\w-]+\.js)$/.test(url))
+      continue
+    result.push({ url: pathToFileURL(join(process.cwd(), new URL(url).pathname.slice(1))).href, functions })
   }
   writeFileSync(join(dir, 'coverage-' + randomUUID() + '.json'), JSON.stringify({ result }))
 }

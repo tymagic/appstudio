@@ -1,4 +1,13 @@
 *
+!src/
+!src/api/
+!src/api/*.mjs
+!src/agent/
+!src/agent/*.mjs
+!src/verify/
+!src/verify/*.mjs
+!src/web/
+!src/web/*.js
 !assets/
 !assets/*.jpg
 !server.mjs
@@ -19,7 +28,6 @@
 !verify.mjs
 !dist/
 !dist/*
-
 !queue.mjs
 !errors.mjs
 !quota.mjs

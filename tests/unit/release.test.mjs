@@ -12,6 +12,7 @@ const allowed = new Set(
 )
 for (const [dockerfile, entry] of [
   ['Dockerfile', 'server.mjs'],
+  ['Dockerfile', 'app.js'],
   ['Dockerfile.verify', 'verify.mjs'],
 ]) {
   test(entry + ' 的本地依赖均已加入镜像和部署包', () => {
@@ -29,10 +30,19 @@ for (const [dockerfile, entry] of [
       .split(/\s+/)
     const manifest = read('infra/main.tf')
     for (const file of files) {
-      assert(allowed.has(file), '检查 .dockerignore 中的 ' + file)
-      assert(copied.has(file), dockerfile + ' 缺少 ' + file)
-      assert(archive.includes(file), '部署包缺少 ' + file)
-      assert(manifest.includes('"' + file + '"'), 'Terraform 未跟踪 ' + file)
+      const nested = file.startsWith('src/')
+      const directory = posix.dirname(file) + '/'
+      assert(
+        allowed.has(file) || (nested && allowed.has(directory + '*' + posix.extname(file))),
+        '检查 .dockerignore 中的 ' + file,
+      )
+      assert(copied.has(file) || (nested && copied.has(directory)), dockerfile + ' 缺少 ' + file)
+      assert(archive.includes(nested ? 'src' : file), '部署包缺少 ' + file)
+      assert(manifest.includes(nested ? '"src/**"' : '"' + file + '"'), 'Terraform 未跟踪 ' + file)
+      if (entry === 'app.js' && nested) {
+        assert(file.startsWith('src/web/'), '浏览器不能引用服务端模块 ' + file)
+        assert(read('server.mjs').includes("'" + file + "'"), '静态资源未注册 ' + file)
+      }
       for (const [, relative] of read(file).matchAll(
         /(?:from\s+|^import\s+)['"](\.\.?\/[^'"]+\.m?js)['"]/gm,
       )) {

@@ -1,6 +1,6 @@
 # App Studio 角色提示词
 
-本文记录 Demo 单 Agent 的角色提示词。[正式版多 Agent 设计](production/README.md#多-agent-协作)使用独立上下文。Demo 首轮各角色共享同一模型上下文。只有修复阶段按需再次请求模型。以下原文取自 engine.mjs。
+本文记录 Demo 单 Agent 的角色提示词。[正式版多 Agent 设计](production/README.md#多-agent-协作)使用独立上下文。Demo 首轮各角色共享同一模型上下文。只有修复阶段按需再次请求模型。以下原文取自[规划与提示词模块](src/agent/planning.mjs)。
 
 ## planner
 

@@ -3,6 +3,9 @@ WORKDIR /app
 RUN mkdir -p /data && chown node:node /data
 COPY index.html app.js runtime.js style.css agents.mjs server.mjs ./
 COPY engine.mjs queue.mjs errors.mjs quota.mjs template-snapshot.mjs home-ideas.txt check.mjs frame-html.mjs acceptance.mjs project-contract.mjs ./
+COPY src/api/ ./src/api/
+COPY src/agent/ ./src/agent/
+COPY src/web/ ./src/web/
 COPY dist/ ./dist/
 COPY assets/ ./assets/
 USER node
