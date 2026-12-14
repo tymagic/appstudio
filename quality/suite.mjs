@@ -15,6 +15,15 @@ for (const test of [
   'tests/integration/queue.mjs',
   'tests/e2e/workbench.cjs',
 ]) {
-  const result = spawnSync(process.execPath, [test], { env, stdio: 'inherit', timeout: 210000 })
-  if (result.status !== 0) throw Error(test + ' failed')
+  // 生成回归会多次启动独立编译器和浏览器。该超时只作用于测试整组，单次沙箱时限不变。
+  const timeout = test.endsWith('/generation.mjs') ? 600000 : 210000
+  const started = Date.now()
+  console.log('[check] ' + test)
+  const result = spawnSync(process.execPath, [test], { env, stdio: 'inherit', timeout })
+  const elapsed = ((Date.now() - started) / 1000).toFixed(1) + 's'
+  if (result.status !== 0) {
+    const reason = result.error?.code ?? result.signal ?? 'exit ' + result.status
+    throw Error(test + ' failed after ' + elapsed + ' (' + reason + ')')
+  }
+  console.log('[pass] ' + test + ' ' + elapsed)
 }

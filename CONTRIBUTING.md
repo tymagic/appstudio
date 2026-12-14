@@ -23,6 +23,7 @@ Node.js 22.22+。演示版完整集成回归使用 Windows 和已安装的 Edge�
 | 命令 | 用途 |
 | --- | --- |
 | `npm ci`、`npm ci --prefix quality` | 分别安装工作台和独立的质量工具 |
+| `npm run check:quick` | 日常快速检查，包含 ESLint、格式、单测和工作台接口回归 |
 | `npm run build` | 构建编辑器和预览运行时 |
 | `npm run test:unit` | 运行模块契约、模板一致性、错误翻译及文档检查 |
 | `npm test` | 运行单元测试和基础 HTTP 集成回归 |

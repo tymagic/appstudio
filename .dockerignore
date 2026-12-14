@@ -23,4 +23,5 @@
 !queue.mjs
 !errors.mjs
 !quota.mjs
+!template-snapshot.mjs
 !home-ideas.txt

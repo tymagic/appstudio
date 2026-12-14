@@ -1,0 +1,48 @@
+name: Demo quality
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.1'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            quality/package-lock.json
+      - name: Install locked dependencies
+        run: |
+          npm ci --no-audit --replace-registry-host=always
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm ci --prefix quality --no-audit
+      - name: Build editor and sandbox runtime
+        run: npm run build
+      - name: Check committed runtime bundles
+        run: git diff --exit-code --stat -- dist/
+      - name: Verify demo with simulated model calls and real Edge
+        run: npm run check
+      - name: Save coverage summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-coverage
+          path: coverage/coverage-summary.json
+          if-no-files-found: warn
+          retention-days: 7

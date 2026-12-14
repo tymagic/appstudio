@@ -113,6 +113,7 @@ App-Studio/
 ├── engine.mjs · quota.mjs · errors.mjs   DeepSeek生成、额度与错误映射
 ├── check.mjs · verify.mjs                验证请求与隔离执行
 ├── frame-html.mjs · frame.js             沙箱页面及消息通道
+├── template-snapshot.mjs                 模板副本脱敏与凭据检查
 ├── h5.mjs · pc.mjs · build-h5.mjs        模板定义、验收与封面生成
 ├── agents.mjs · fixtures.mjs             历史结构兼容与本机测试样本
 ├── build.mjs · dist/                     构建脚本及预打包产物
@@ -120,6 +121,7 @@ App-Studio/
 ├── Dockerfile · Dockerfile.verify        工作台与验证容器镜像
 ├── compose.yaml · compose.hy.yaml        服务编排与TokenHub 配置
 ├── infra/                                腾讯云 Terraform、询价、发布和 Nginx 配置
+├── .github/workflows/demo.yml            持续集成与覆盖率报告
 ├── quality/                              代码检查、测试编排和覆盖率采集
 ├── tests/
 │   ├── unit/                             模块契约、模板快照和错误码测试
@@ -145,7 +147,7 @@ App-Studio/
 | [生成引擎](engine.mjs) | `requestData` 组装角色约束和选区上下文，`streamModel` 解析DeepSeek增量与用量，`engineer` 协调生成、验证和最多 20 轮模型修复。补丁必须唯一定位。 | [生成与修复](tests/integration/generation.mjs) |
 | [验证入口](check.mjs) · [沙箱执行](verify.mjs) | 限制文件路径和大小，执行类型检查、编译与浏览器交互验证。异常时返回诊断。 | [文件与补丁边界](tests/unit/core.test.mjs) |
 | [预览与运行](runtime.js) · [隔离页面](frame.js) | 在独立 iframe 里运行作品。通过专用消息通道传递浏览器状态与选区信息，工作台与作品隔离。 | [预览与发布](tests/e2e/workbench.cjs) |
-| [H5 模板](h5.mjs) · [PC 模板](pc.mjs) | 内置模板提供提示词、源码和验收步骤。[构建脚本](build-h5.mjs) 生成封面与可克隆快照。点击「发布到模板广场」并确认后，服务端脱敏、校验并公开当前快照。所有访客可预览和克隆提示词与源码。发布者可在原浏览器的「我的模板」撤下，已克隆的项目不受影响。旧私有模板保持私有。 | [模板一致性](tests/unit/catalog.test.mjs) |
+| [H5 模板](h5.mjs) · [PC 模板](pc.mjs) | 内置模板提供提示词、源码和验收步骤。[构建脚本](build-h5.mjs) 生成封面与可克隆快照。点击「发布到模板广场」并确认后，服务端[脱敏](template-snapshot.mjs)、校验并公开当前快照。所有访客可预览和克隆提示词与源码。发布者可在原浏览器的「我的模板」撤下，已克隆的项目不受影响。旧私有模板保持私有。 | [模板一致性](tests/unit/catalog.test.mjs) |
 | [用量查询](quota.mjs) · [费用控制](server.mjs) | 云端计量有效时才显示水位。生成前仅在后台计算预算，收到模型用量后结算，回执缺失时保留待确认记录。 | [DeepSeek与预算](tests/integration/hunyuan.mjs) |
 | [发布与全球探测](server.mjs) | 发布独立快照、核对可选 CDN 内容、经用户确认后执行多地探测。下线后停止提供该站点。 | [模拟多地探测](tests/e2e/workbench.cjs) |
 | [错误映射](errors.mjs) | 把异常归类为稳定错误码，输出中英文提示和定位信息，自动校对本文错误码表。 | [错误码与文档](tests/unit/errors.mjs) |
@@ -299,11 +301,15 @@ sequenceDiagram
 
 ## 工程验证
 
+[Demo 持续集成](.github/workflows/demo.yml) 在拉取请求和推送 main 时执行构建、静态检查、单测、集成回归和浏览器测试。使用模拟模型响应，实际编译生成的应用，并用 Edge 操作工作台。
+
 在仓库根目录运行。质量工具单独安装，不进入部署镜像。演示版核心模块的整体行、语句、函数、分支覆盖率分别要求达到 80%。目录分工、注释要求和测试范围见 [工程规范](CONTRIBUTING.md)。
 
 ```sh
+npm ci
 npm ci --prefix quality
-npm run check
+npm run check:quick  # 日常开发，静态检查、单测和工作台接口回归
+npm run check        # 提交前，包含生成、队列、浏览器和覆盖率检查
 ```
 
 按需运行单项测试

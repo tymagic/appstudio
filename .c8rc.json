@@ -12,7 +12,9 @@
     "errors.mjs",
     "quota.mjs",
     "frame-html.mjs",
-    "acceptance.mjs"
+    "acceptance.mjs",
+    "project-contract.mjs",
+    "template-snapshot.mjs"
   ],
   "reporter": [
     "text",

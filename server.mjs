@@ -1,4 +1,5 @@
 // 演示版由单进程协调队列与 SQLite 写入。项目访问、预算和版本检查均以服务端为准。
+import { prepareTemplateSnapshot } from './template-snapshot.mjs'
 import { quotaReader } from './quota.mjs'
 import { failure } from './errors.mjs'
 import { scheduler, assertScope, inspect, guardInput } from './queue.mjs'
@@ -1174,39 +1175,9 @@ function listen(pub) {
           )
           if (streaming) res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8' })
           step(0, '检查模板名称、提示词和源码副本')
-          let masked = 0
-          function mask(value) {
-            return value.replace(
-              /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|(?<!\d)(?:(?:\+?86[ -]?)?1[3-9]\d[ -]?\d{4}[ -]?\d{4}|\d{17}[\dX])(?!\d)/gi,
-              (m) => {
-                masked++
-                return m.includes('@')
-                  ? 'demo@example.invalid'
-                  : m.length === 18
-                    ? '000000000000000000'
-                    : '10000000000'
-              },
-            )
-          }
-          const title = mask(b.title.trim()).slice(0, 36),
-            prompt = mask(b.prompt.trim())
-          const base = JSON.parse(p.source)
-          if (sourceApp(base)) delete base.artifact
-          const copy = JSON.parse(JSON.stringify(base), (_, v) => (typeof v === 'string' ? mask(v) : v))
-          step(1, masked ? '已替换 ' + masked + ' 处敏感信息' : '未匹配到常见个人标识')
-          const sensitive =
-            /-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:AKID|sk-)[a-z0-9_-]{12,}|Bearer\s+[a-z0-9._-]{10,}|(?:api[_-]?key|password|secret[_-]?key|access[_-]?token|密码|密钥)["']?\s*[:=]\s*["']?[^\s,;]{5,}/i
-          const inspectValue = (value) => {
-            if (value && typeof value === 'object')
-              for (const [k, v] of Object.entries(value)) {
-                inspectValue(k)
-                inspectValue(v)
-              }
-            else if (typeof value === 'string')
-              check(!sensitive.test(value), '模板包含疑似凭据，请移除后重试')
-          }
-          inspectValue([title, prompt, copy])
-          check(prompt.length <= 1200, '名称或提示词无效')
+          const { title, prompt, copy, masked } = prepareTemplateSnapshot(b, p.source, (detail) =>
+            step(1, detail),
+          )
           assertScope(prompt)
           step(2, '敏感凭据检查通过')
           if (sourceApp(copy)) {

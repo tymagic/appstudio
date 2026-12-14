@@ -16,6 +16,7 @@
     "lint": "node quality/node_modules/eslint/bin/eslint.js --config quality/eslint.config.mjs . --max-warnings 0",
     "format:check": "node quality/node_modules/prettier/bin/prettier.cjs --check \"**/*.{js,cjs,mjs,css,html}\"",
     "coverage": "node quality/node_modules/c8/bin/c8.js node quality/suite.mjs",
+    "check:quick": "npm run lint && npm run format:check && npm test",
     "check": "npm run lint && npm run format:check && npm run coverage"
   },
   "engines": {
