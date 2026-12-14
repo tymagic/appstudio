@@ -294,7 +294,13 @@ try {
     null,
     { timeout: 3500 },
   )
-  console.log('PASS streaming phase and reload')
+  // 刷新后从任务日志恢复初始化记录，当前阶段仍以最新的代码事件为准。
+  const steps = await page.locator('.timeline.busy .event').allTextContents()
+  assert.match(steps[0], /^系统.*初始化.*需求安全范围/)
+  assert.match(steps[1], /初始化.*项目已就绪/)
+  assert.match(steps[2], /初始化.*费用上限/)
+  assert.match(steps[3], /规划/)
+  console.log('PASS initialization timeline, streaming phase and reload')
   await ui('停止')
   await page.waitForSelector('#continueTask')
   await coverage.checkpoint(page)

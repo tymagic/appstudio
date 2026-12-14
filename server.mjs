@@ -368,6 +368,15 @@ async function generate(
     console.log(JSON.stringify({ ts: Date.now(), trace: key.slice(0, 12), role, step: log.length }))
   }
   try {
+    // 任务已通过受理检查并落库。只记录本轮实际准备的上下文，不重放服务启动步骤。
+    event('初始化', '已核对项目归属和需求安全范围')
+    if (resume) event('初始化', '已校验待修复的源码快照和项目版本')
+    else if (prefix) event('初始化', '已校验断点版本并加载续写上下文')
+    else if (q.seed) event('初始化', '已加载模板快照')
+    else if (base) event('初始化', '已加载项目源码 · 版本 ' + q.rev)
+    else event('初始化', '项目已就绪，已整理本轮需求')
+    if (q.target) event('初始化', '已载入本轮圈选范围和修改要求')
+    if (q.max) event('初始化', '已核对本轮费用上限并登记用量预留')
     if (prefix) event('执行', '从已保存的代码断点继续')
     else if (resume) event('修复', '已恢复失败源码 · 重新验证，最多 3 次模型修复')
     else event('规划', plan.goal)

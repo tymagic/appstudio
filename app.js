@@ -647,12 +647,14 @@ function historyRun(chat, r) {
   steps.addEventListener('click', (e) => {
     if (e.target.closest('summary')) expanded.set(r.trace, !steps.open)
   })
-  const labels = { 规划: '产品经理', 执行: '工程师', 验证: '测试工程师', 修复: '工程师' }
+  const labels = { 初始化: '系统', 规划: '产品经理', 执行: '工程师', 验证: '测试工程师', 修复: '工程师' }
   const last = events.at(-1)
   const phase =
     last?.phase === 'coding'
       ? '正在编写 ' + last.writing + '…'
-      : { 规划: '规划中…', 执行: '执行中…', 验证: '验证中…', 修复: '修复中…' }[last?.role] || '正在处理…'
+      : { 初始化: '初始化中…', 规划: '规划中…', 执行: '执行中…', 验证: '验证中…', 修复: '修复中…' }[
+          last?.role
+        ] || '正在处理…'
   el(
     steps,
     'summary',

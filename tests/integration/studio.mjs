@@ -119,6 +119,10 @@ try {
     .map((x) => JSON.parse(x))
   assert.notEqual(events[0].pid, ref.pid)
   assert.deepEqual(
+    events.filter((e) => e.role === '初始化').map((e) => e.text),
+    ['已核对项目归属和需求安全范围', '已加载模板快照'],
+  )
+  assert.deepEqual(
     events.filter((x) => x.file).map((x) => x.file),
     ['header', 'gallery'],
   )
