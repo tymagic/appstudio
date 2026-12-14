@@ -74,7 +74,7 @@ npm run build
 npm start
 ```
 
-打开 http://127.0.0.1:3000/ ，在模板广场选择「直接使用」，试着操作预览并发布。默认不调用混元。生成和智能建议需要配置专用接入点，详见[混元配置](OPERATIONS.md#腾讯云混元-hy4-flash)。公网运行请使用隔离验证容器。
+打开 http://127.0.0.1:3000/ ，在模板广场选择「直接使用」，试着操作预览并发布。默认不调用DeepSeek。生成和智能建议需要配置专用接入点，详见[TokenHub 配置](OPERATIONS.md#腾讯云-deepseek-v41-flash)。公网运行请使用隔离验证容器。
 
 ## 关键技术取舍
 
@@ -108,7 +108,7 @@ App-Studio/
 ├── index.html · app.js · style.css       工作台界面和交互
 ├── editor.js · runtime.js                代码编辑器与作品渲染
 ├── server.mjs · queue.mjs                HTTP 接口、SQLite、任务调度
-├── engine.mjs · quota.mjs · errors.mjs   混元生成、额度与错误映射
+├── engine.mjs · quota.mjs · errors.mjs   DeepSeek生成、额度与错误映射
 ├── check.mjs · verify.mjs                验证请求与隔离执行
 ├── frame-html.mjs · frame.js             沙箱页面及消息通道
 ├── h5.mjs · pc.mjs · build-h5.mjs        模板定义、验收与封面生成
@@ -116,7 +116,7 @@ App-Studio/
 ├── build.mjs · dist/                     构建脚本及预打包产物
 ├── assets/ · docs/images/                作品素材、模板封面和文档截图
 ├── Dockerfile · Dockerfile.verify        工作台与验证容器镜像
-├── compose.yaml · compose.hy.yaml        服务编排与混元配置
+├── compose.yaml · compose.hy.yaml        服务编排与TokenHub 配置
 ├── infra/                                腾讯云 Terraform、询价、发布和 Nginx 配置
 ├── quality/                              代码检查、测试编排和覆盖率采集
 ├── tests/
@@ -139,11 +139,11 @@ App-Studio/
 | [工作台](app.js) · [编辑器](editor.js) | 展示最近项目、队列、角色进度和文件树。Monaco 展示增量代码，保留各文件编辑状态。多选气泡将多处修改合并提交。 | [工作台端到端](tests/e2e/workbench.cjs) |
 | [API 与项目存储](server.mjs) | 校验匿名会话归属和项目版本。SQLite 保存草稿、运行记录与快照。保存和回滚使用版本检查，更新源码不会自动改写已发布作品。 | [项目生命周期](tests/integration/studio.mjs) |
 | [安全检查与队列](queue.mjs) | `guardInput` 拦截越权请求，`inspect` 识别需要澄清的能力，`scheduler` 管理串行执行、暂停、继续和事件推送。 | [任务与恢复](tests/integration/queue.mjs) |
-| [生成引擎](engine.mjs) | `requestData` 组装角色约束和选区上下文，`streamModel` 解析混元增量与用量，`engineer` 协调生成、验证和最多 20 轮模型修复。补丁必须唯一定位。 | [生成与修复](tests/integration/generation.mjs) |
+| [生成引擎](engine.mjs) | `requestData` 组装角色约束和选区上下文，`streamModel` 解析DeepSeek增量与用量，`engineer` 协调生成、验证和最多 20 轮模型修复。补丁必须唯一定位。 | [生成与修复](tests/integration/generation.mjs) |
 | [验证入口](check.mjs) · [沙箱执行](verify.mjs) | 限制文件路径和大小，执行类型检查、编译与浏览器交互验证。异常时返回诊断。 | [文件与补丁边界](tests/unit/core.test.mjs) |
 | [预览与运行](runtime.js) · [隔离页面](frame.js) | 在独立 iframe 里运行作品。通过专用消息通道传递浏览器状态与选区信息，工作台与作品隔离。 | [预览与发布](tests/e2e/workbench.cjs) |
 | [H5 模板](h5.mjs) · [PC 模板](pc.mjs) | 内置模板提供提示词、源码和验收步骤。[构建脚本](build-h5.mjs) 生成封面与可克隆快照。用户模板由服务端脱敏、校验并按会话保存。 | [模板一致性](tests/unit/catalog.test.mjs) |
-| [用量查询](quota.mjs) · [费用控制](server.mjs) | 云端计量有效时才显示水位。生成前预估费用，收到模型用量后结算，回执缺失时保留待确认记录。 | [混元与预算](tests/integration/hunyuan.mjs) |
+| [用量查询](quota.mjs) · [费用控制](server.mjs) | 云端计量有效时才显示水位。生成前预估费用，收到模型用量后结算，回执缺失时保留待确认记录。 | [DeepSeek与预算](tests/integration/hunyuan.mjs) |
 | [发布与全球探测](server.mjs) | 发布独立快照、核对可选 CDN 内容、经用户确认后执行多地探测。下线后停止提供该站点。 | [模拟多地探测](tests/e2e/workbench.cjs) |
 | [错误映射](errors.mjs) | 把异常归类为稳定错误码，输出中英文提示和定位信息，自动校对本文错误码表。 | [错误码与文档](tests/unit/errors.mjs) |
 
@@ -156,7 +156,7 @@ flowchart LR
   Guard --> Q[项目队列]
   Q <--> DB[(SQLite · 项目、任务、版本与发布快照)]
   Q --> Engine[单 Agent · 规划、设计、编码与修复]
-  Engine <--> HY[混元]
+  Engine <--> HY[DeepSeek V4.1 Flash]
   Engine -->|本机 Unix 套接字| Check
   subgraph Sandbox[隔离验证容器 · 禁止访问外部网络]
     Check[源码与依赖检查] --> TS[TypeScript 类型检查与编译]
@@ -227,7 +227,7 @@ flowchart LR
 
 引擎先在本地统一全角分隔符、箭头和摘要换行。若已收到工程但规划仍无效，保留源码，单独请求模型修正规划。校正与后续代码修复共用 20 轮预算。禁止删除已有验收或替换明确的成功目标，修正后仍需编译与浏览器验证。能力拒绝不会触发格式重试。
 
-Demo 使用一个 Agent。首轮调用混元时，Agent 根据[角色提示词](ROLE-PROMPTS.md)规划页面与交互、生成源码并定义验收步骤。验证沙箱负责编译和浏览器测试。需要模型修复时，同一个 Agent 根据诊断再次调用混元。
+Demo 使用一个 Agent。首轮调用DeepSeek时，Agent 根据[角色提示词](ROLE-PROMPTS.md)规划页面与交互、生成源码并定义验收步骤。验证沙箱负责编译和浏览器测试。需要模型修复时，同一个 Agent 根据诊断再次调用DeepSeek。
 
 ```mermaid
 sequenceDiagram
@@ -249,7 +249,7 @@ sequenceDiagram
     Q-->>W: 展示本轮初始化记录
     Q->>A: 提供需求、选区和当前版本
     rect rgb(235, 243, 255)
-      Note over A: 首轮调用混元一次
+      Note over A: 首轮调用DeepSeek一次
       A-->>W: 展示规划摘要与验收目标
       A-->>W: 按文件流式展示源码增量
     end
@@ -360,6 +360,7 @@ PROJECT_002 | 工作台已达到演示容量，请稍后再试 | Studio capacity
 DATA_001 | 工作台存储已满，请联系管理员 | Storage full. Contact the administrator. | server.mjs · capacity、usedBytes
 SCOPE_001 | 项目已更新，请重新圈选 | Project updated. Select the region again. | queue.mjs · 圈选版本与当前 rev
 DATA_002 | 请检查草稿并刷新项目版本 | Check your draft and refresh the project version. | server.mjs · draft、rev
+MODEL_003 | 模型计费不可用，请管理员核对额度、余额和后付费状态 | Model billing unavailable. Check quota, balance and billing status. | TokenHub · HTTP 402
 MODEL_001 | 模型服务限流或额度不足，请稍后重试 | Provider rate limit or quota reached. Try later. | engine.mjs · 上游 HTTP 429、免费额度
 RATE_001 | 请求过于频繁，请稍后重试 | Too many requests. Try again later. | server.mjs · tooFast 站点、构建与探测请求保护
 RATE_002 | 已达到调用次数上限 | Call limit reached. | server.mjs · attempts、全站每日调用上限

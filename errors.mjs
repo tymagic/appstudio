@@ -135,6 +135,13 @@ export const catalog = [
     'server.mjs · draft、rev',
   ],
   [
+    'MODEL_003',
+    /(?:混元|模型)请求失败 402/,
+    '模型计费不可用，请管理员核对额度、余额和后付费状态',
+    'Model billing unavailable. Check quota, balance and billing status.',
+    'TokenHub · HTTP 402',
+  ],
+  [
     'MODEL_001',
     /混元限流|混元额度|429/,
     '模型服务限流或额度不足，请稍后重试',
@@ -192,7 +199,7 @@ export const catalog = [
   ],
   [
     'MODEL_002',
-    /模型|混元|输出格式|生成中断/,
+    /模型|混元|DeepSeek|TokenHub|输出格式|生成中断/,
     '模型调用失败，请检查配置或重试',
     'Model request failed. Check settings or retry.',
     'engine.mjs · 请求、响应格式',

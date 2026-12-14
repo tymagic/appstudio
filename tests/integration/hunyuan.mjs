@@ -1,4 +1,4 @@
-// 模拟混元返回和用量回执，验证限流、预算预留、幂等与重启场景。
+// 模拟DeepSeek返回和用量回执，验证限流、预算预留、幂等与重启场景。
 import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -54,8 +54,8 @@ async function start() {
       MODEL_ENABLED: 'yes',
       OPENAI_MODEL: 'ep-test',
       OPENAI_BASE_URL: 'https://tokenhub.tencentmaas.com/v1',
-      INPUT_PRICE: '0.5',
-      OUTPUT_PRICE: '2',
+      INPUT_PRICE: '1',
+      OUTPUT_PRICE: '4',
     },
   })
   child.stderr.pipe(process.stderr)
@@ -95,7 +95,7 @@ try {
   await b('create', r, 429)
   assert.deepEqual(await a('create', q), ref)
   await done(a, ref)
-  assert.equal((await a('get', ref)).runs[0].price, 201)
+  assert.equal((await a('get', ref)).runs[0].price, 402)
   const testDb = new DatabaseSync(db)
   const row = testDb.prepare('SELECT id,source,rev FROM projects WHERE id=?').get(ref.pid)
   const portfolio = JSON.parse(row.source)
@@ -137,7 +137,7 @@ try {
   const fresh = await d('quote', { prompt })
   assert.equal(fresh.rounds, 21)
   assert.equal(fresh.estimate.repairs, 20)
-  assert.equal(fresh.max - fresh.high, 600000)
+  assert.equal(fresh.max - fresh.high, 1200000)
   await done(d, await d('create', fresh, 202))
   const limits = new DatabaseSync(db)
   // 模拟历史用量与日限边界，不调用真实模型。
@@ -153,7 +153,7 @@ try {
   assert.match(blocked.error, /全站今日已达 2000 次/)
   console.log('PASS ninth IP call, seventh session call, global daily limit')
   console.log(
-    'PASS Hy4 concurrency, idempotency, token cost, no per-minute model cap, reject legacy mode and no lockout from pending costs or historical tokens',
+    'PASS TokenHub concurrency, idempotency, token cost, no per-minute model cap, reject legacy mode and no lockout from pending costs or historical tokens',
   )
 } finally {
   if (child?.exitCode === null && !child.killed) await stop()

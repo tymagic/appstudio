@@ -762,7 +762,7 @@ export async function streamModel({ model, apiKey, url, signal, messages, delta,
       messages,
     }),
   })
-  if (!r.ok) throw Error('混元请求失败 ' + r.status)
+  if (!r.ok) throw Error('模型请求失败 ' + r.status)
   let buf = '',
     usage,
     truncated = false,
@@ -798,6 +798,6 @@ export async function streamModel({ model, apiKey, url, signal, messages, delta,
     usage.prompt_tokens < 1 ||
     usage.completion_tokens < 1
   )
-    throw Error('混元回执不完整，保留费用预留')
+    throw Error('模型回执不完整，保留费用预留')
   return { ...usage, truncated }
 }

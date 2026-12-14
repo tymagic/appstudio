@@ -1,5 +1,5 @@
 // 同一项目串行执行。排队期间版本或授权可能变化，调度时必须复核。
-import { delivered } from './agents.mjs'
+import { delivered, MODEL_LABEL } from './agents.mjs'
 import { failure } from './errors.mjs'
 import { statSync } from 'node:fs'
 const rules = [
@@ -289,7 +289,7 @@ export function scheduler({
         nonce: id(),
         later: !!later,
         max: questions.length || body.local || !hy ? 0 : maxQuote,
-        model: hy && !body.local ? '混元 Hy4 Flash' : '测试用例',
+        model: hy && !body.local ? MODEL_LABEL : '测试用例',
         goal: questions.length ? '需要确认实现方式' : '执行时使用最新版本',
       }
     }
@@ -470,7 +470,7 @@ export function scheduler({
     const result = get('SELECT status FROM runs WHERE id=?', t.runid)
     if (delivered(result?.status)) finish(t, 'done')
     else if (!result) run("UPDATE agent_tasks SET status='queued' WHERE tid=?", t.tid)
-    else if (result.status === '混元请求失败 429' && !JSON.parse(t.body).repairTrace && t.retries < 2) {
+    else if (result.status === '模型请求失败 429' && !JSON.parse(t.body).repairTrace && t.retries < 2) {
       run(
         "UPDATE agent_tasks SET status='delayed',retries=retries+1,ready=?,note='模型限流，等待自动重试',lease=NULL WHERE tid=?",
         now() + 61000 * (1 + t.retries),

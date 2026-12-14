@@ -20,7 +20,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { randomBytes, createHmac, createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import { isIPv4 } from 'node:net'
-import { MAX_REPAIRS, verifier, encode, delivered, REVIEW_STATUS } from './agents.mjs'
+import { MAX_REPAIRS, verifier, encode, delivered, REVIEW_STATUS, MODEL_LABEL } from './agents.mjs'
 const e = process.env,
   port = Number(e.PORT || 3000),
   publicPort = Number(e.PUBLIC_PORT || 4000),
@@ -48,16 +48,16 @@ const hy =
   /^ep-[a-z0-9-]+$/.test(e.OPENAI_MODEL) &&
   e.OPENAI_BASE_URL === 'https://tokenhub.tencentmaas.com/v1'
 if (e.MODEL_ENABLED === 'yes' && e.OPENAI_BASE_URL?.includes('tencentmaas.com') && !hy)
-  throw Error('无效混元接入点')
+  throw Error('无效TokenHub 接入点')
 const apiKey = hy ? readFileSync('/run/secrets/hy', 'utf8').trim() : e.OPENAI_API_KEY
 if (
   hy &&
   (e.OPENAI_BASE_URL !== 'https://tokenhub.tencentmaas.com/v1' ||
     !apiKey ||
-    +e.INPUT_PRICE !== 0.5 ||
-    +e.OUTPUT_PRICE !== 2)
+    +e.INPUT_PRICE !== 1 ||
+    +e.OUTPUT_PRICE !== 4)
 )
-  throw Error('混元配置无效')
+  throw Error('TokenHub 配置无效')
 db.exec(
   'CREATE TABLE IF NOT EXISTS model_calls(id TEXT PRIMARY KEY,network TEXT,ts INTEGER,tokens INTEGER);CREATE TABLE IF NOT EXISTS app_salt(s TEXT PRIMARY KEY)',
 )
@@ -199,10 +199,10 @@ function quote(owner, b, project) {
   const base = project?.source ? JSON.parse(project.source) : template ? JSON.parse(template.source) : null
   const edit =
     template && prompt.startsWith(template.prompt) ? prompt.slice(template.prompt.length).trim() : prompt
-  check(fixture || b.local !== true, '仅支持混元，请刷新工作台')
-  check(fixture || hy || (template && !edit), '混元未配置，请联系管理员')
+  check(fixture || b.local !== true, '仅支持DeepSeek，请刷新工作台')
+  check(fixture || hy || (template && !edit), 'DeepSeek未配置，请联系管理员')
   const ai = hy && b.local !== true && !(template && !edit)
-  if (!ai && sourceApp(base) && !(template && !edit)) throw Error('工程源码请使用混元或手动编辑')
+  if (!ai && sourceApp(base) && !(template && !edit)) throw Error('工程源码请使用DeepSeek或手动编辑')
   if (target !== null && (typeof target !== 'string' || target.length > 1600)) throw Error('选区无效')
   if (target?.startsWith('[')) {
     const list = JSON.parse(target)
@@ -229,7 +229,7 @@ function quote(owner, b, project) {
       ? { goal: '分析业务流程，规划页面与状态' }
       : mock.planner(edit, base, target)
   const candidate = clone ? base : ai ? null : mock.executor(edit, base, plan)
-  check(candidate || ready, '混元未配置')
+  check(candidate || ready, 'DeepSeek未配置')
   const input = clone
     ? []
     : ai
@@ -255,7 +255,7 @@ function quote(owner, b, project) {
     rev: project?.rev || 0,
     expires: b.expires ?? Date.now() + 600000,
     nonce: b.nonce || id(),
-    model: candidate ? '模板快照' : hy ? '混元 Hy4 Flash' : model,
+    model: candidate ? '模板快照' : hy ? MODEL_LABEL : model,
     rounds,
     low: candidate ? 0 : ai ? price(Math.ceil(bytesIn / 4), 2400) : price(Math.ceil(n / 4), 100),
     high: candidate ? 0 : ai ? price(bytesIn, 14500) : price(n, 650),
@@ -352,7 +352,7 @@ function repairPack(owner, p, trace, continuing = false) {
     pid: p.id,
     rev: p.rev,
     prompt: first.text,
-    model: '混元 Hy4 Flash',
+    model: MODEL_LABEL,
     rounds: 1 + MAX_REPAIRS,
     low: 0,
     high: max,
@@ -445,10 +445,10 @@ async function generate(
         event(
           round ? '修复' : prefix ? '执行' : '规划',
           round
-            ? '混元 Hy4 Flash · 第 ' + round + '/' + MAX_REPAIRS + ' 次修复'
+            ? MODEL_LABEL + ' · 第 ' + round + '/' + MAX_REPAIRS + ' 次修复'
             : prefix
-              ? '混元 Hy4 Flash · 续写代码'
-              : '混元 Hy4 Flash · 正在制定实现方案',
+              ? MODEL_LABEL + ' · 续写代码'
+              : MODEL_LABEL + ' · 正在制定实现方案',
           !round && !prefix ? { phase: 'planning' } : {},
         )
         pending = true
@@ -498,7 +498,7 @@ async function generate(
           ...(hy ? { thinking: { type: 'disabled' } } : {}),
         }),
       })
-      check(response.ok, response.status === 429 ? '混元限流或额度已用完，请稍后重试' : '模型请求失败')
+      check(response.ok, '模型请求失败 ' + response.status)
       const j = await response.json(),
         u = j.usage
       check(
@@ -515,7 +515,7 @@ async function generate(
         db.exec('ROLLBACK')
         throw err
       }
-      if (hy) event('执行', '混元已返回 · ' + (u.prompt_tokens + u.completion_tokens) + ' Tokens')
+      if (hy) event('执行', 'DeepSeek已返回 · ' + (u.prompt_tokens + u.completion_tokens) + ' Tokens')
       check(amount <= q.max, '费用异常，已停止')
       const raw = j.choices?.[0]?.message?.content || ''
       try {
@@ -617,7 +617,7 @@ function takeCall(owner, network, day) {
   if (owner !== 'home') ideaAbort?.abort()
   if (suggesting) return '正在处理选区建议，请稍后重试'
   if (get("SELECT 1 FROM model_calls JOIN runs USING(id) WHERE status='进行中'"))
-    return '混元正在处理其他任务，请稍后重试'
+    return 'DeepSeek正在处理其他任务，请稍后重试'
   const reason = callLimit(day)
   if (reason) return reason
   run('INSERT INTO attempts VALUES(?,?,?,?)', owner, network, day, Date.now())
@@ -746,7 +746,11 @@ async function suggest(p, b, owner, client) {
     return result
   } catch (e) {
     throw Error(
-      e.name === 'TimeoutError' ? '模型分析超时' : e.message.startsWith('混元') ? e.message : '模型分析失败',
+      e.name === 'TimeoutError'
+        ? '模型分析超时'
+        : /^(DeepSeek|模型请求失败)/.test(e.message)
+          ? e.message
+          : '模型分析失败',
     )
   } finally {
     suggesting = false
@@ -1057,7 +1061,7 @@ function listen(pub) {
         if (!path.startsWith('/api/')) return fail('不存在', 404)
         const p = b.pid && get('SELECT * FROM projects WHERE id=? AND owner=?', b.pid, owner)
         if (b.pid && !p) return fail('无权限', 403)
-        if (!fixture && b.local === true) return fail('仅支持混元，请刷新工作台')
+        if (!fixture && b.local === true) return fail('仅支持DeepSeek，请刷新工作台')
         if (op === 'ideas') return send({ items: await homeIdeas() })
         if (op === 'edge') {
           check(p?.published && p.rev === b.rev, '发布版本已改变')

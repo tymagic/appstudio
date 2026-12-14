@@ -1,4 +1,4 @@
-// 仅供本机测试生成可重复的结构化样本，不参与线上混元请求。
+// 仅供本机测试生成可重复的结构化样本，不参与线上DeepSeek请求。
 import { data, encode, names } from './agents.mjs'
 export const templates = [
   ['gallery', '摄影作品集', '创建一个摄影作品集，按人像和风景分类，点击查看大图'],

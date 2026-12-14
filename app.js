@@ -1,6 +1,6 @@
 // 工作台只消费服务端确认的任务与版本状态。编辑中的草稿独立保存，不能被进度推送覆盖。
 import { el, btn, render } from './runtime.js'
-import { MAX_REPAIRS, names, encode, delivered, REVIEW_STATUS } from './agents.mjs'
+import { MAX_REPAIRS, names, encode, delivered, REVIEW_STATUS, MODEL_LABEL } from './agents.mjs'
 const main = document.querySelector('main'),
   $ = (s) => document.querySelector(s)
 const money = (n) => (n ? '¥' + (n / 1e6).toFixed(5) : '¥0')
@@ -53,7 +53,7 @@ function paintQuota(q) {
   if (!host) return
   host.replaceChildren()
   const top = el(host, 'div')
-  el(top, 'b', '混元 Hy4 Flash')
+  el(top, 'b', MODEL_LABEL)
   if (
     !q ||
     ![q.remaining, q.used, q.total].every(Number.isSafeInteger) ||
@@ -66,7 +66,7 @@ function paintQuota(q) {
   const bar = el(host, 'progress')
   bar.max = q.total
   bar.value = q.remaining
-  bar.setAttribute('aria-label', '混元剩余 Tokens')
+  bar.setAttribute('aria-label', 'DeepSeek剩余 Tokens')
   bar.title = '已用 ' + q.used.toLocaleString('zh-CN') + ' / ' + q.total.toLocaleString('zh-CN') + ' Tokens'
 }
 async function refreshQuota() {
@@ -117,7 +117,7 @@ function tokenHint(label, e) {
       fmt(e.outputHigh) +
       ' Tokens 估算。首轮区间不含自动修复，预估费用上限另计最多 ' +
       e.repairs +
-      ' 次修复。实际用量以混元回执为准。',
+      ' 次修复。实际用量以模型回执为准。',
   )
   function show() {
     tip.hidden = false
@@ -181,7 +181,7 @@ function composer(p, compact) {
   input.placeholder = compact ? '描述下一步修改…' : '描述你想创建的网页应用…'
   if (!compact && hy) inspiration(input)
   const bottom = el(form, 'nav')
-  const idle = () => (hy ? '' : '混元未配置')
+  const idle = () => (hy ? '' : 'DeepSeek未配置')
   if (hy) {
     el(bottom, 'div').id = 'quota'
     paintQuota(null)
@@ -293,7 +293,7 @@ function composer(p, compact) {
       !job.questions?.length &&
       !confirm(
         (job.max && hy
-          ? '混元按标价估算，实际费用以云端账单为准。需求和已有源码将提交腾讯云，请勿输入敏感信息。\n'
+          ? 'DeepSeek按标价估算，实际费用以云端账单为准。需求和已有源码将提交腾讯云，请勿输入敏感信息。\n'
           : '') +
           '修改范围：' +
           (names[target] || target || '当前项目') +
@@ -549,7 +549,7 @@ function drawQueue(s) {
         null,
         'event',
       )
-      if (task.status === 'delayed') el(current, 'small', '混元服务返回 429，稍后自动重试')
+      if (task.status === 'delayed') el(current, 'small', 'DeepSeek服务返回 429，稍后自动重试')
       if (task.status === 'question') {
         const card = el(current, 'section', undefined, null, 'ask')
 
@@ -592,7 +592,7 @@ function drawQueue(s) {
         el(
           card,
           'p',
-          '将使用最新源码和已确认需求，提交腾讯云混元。标价估算上限 ' +
+          '将使用最新源码和已确认需求，提交腾讯云 TokenHub。标价估算上限 ' +
             money(task.cap) +
             '，以云端账单为准。请勿提交隐私信息。',
         )
@@ -674,7 +674,7 @@ function renderPlan(row, ev, r) {
       : ev.planIssue
         ? '待校正规划格式'
         : '正在制定实现方案'
-  const toggle = el(row, 'button', '规划 · 混元 Hy4 Flash · ' + label, null, 'planToggle')
+  const toggle = el(row, 'button', '规划 · ' + MODEL_LABEL + ' · ' + label, null, 'planToggle')
   toggle.classList.toggle('working', active)
   const body = el(row, 'div', undefined, null, 'planBody')
   body.id = 'plan-' + r.trace
@@ -1140,7 +1140,7 @@ function openSelection() {
       text: items[index]?.text || '',
       ideas: [],
       label: /BUTTON|btn/.test(region) ? '按钮' : /INPUT|TEXTAREA/.test(region) ? '表单' : '页面区域',
-      message: hy ? '混元正在分析选区…' : '',
+      message: hy ? 'DeepSeek正在分析选区…' : '',
     }
     items[index] = item
     editing = -1
@@ -1280,7 +1280,7 @@ function pick(screen) {
               })
           }
           if (hy) {
-            const info = el(panel, 'small', '混元正在分析选区…', null, 'busyHint')
+            const info = el(panel, 'small', 'DeepSeek正在分析选区…', null, 'busyHint')
             info.setAttribute('role', 'status')
             setTimeout(async () => {
               if (!info.isConnected || target !== selection) return
@@ -1299,8 +1299,8 @@ function pick(screen) {
                 }
                 options(result.items)
                 info.textContent = result.cached
-                  ? '混元建议 · 已复用'
-                  : '混元建议 · ' + result.tokens + ' Tokens · 折合 ' + money(result.cost)
+                  ? 'DeepSeek建议 · 已复用'
+                  : 'DeepSeek建议 · ' + result.tokens + ' Tokens · 折合 ' + money(result.cost)
               } catch (e) {
                 info.textContent = e.message + '，可继续手动修改'
               } finally {
@@ -2004,7 +2004,7 @@ async function refresh(pid) {
       const events = JSON.parse(r.log)
       historyRun(chat, r)
       const cost = r.settled
-        ? (events[0]?.model === '混元 Hy4 Flash' ? '标价折合 ' : '') + money(r.price)
+        ? ([MODEL_LABEL, '混元 Hy4 Flash'].includes(events[0]?.model) ? '标价折合 ' : '') + money(r.price)
         : '用量待确认'
       if (r.failure && r.status !== r.failure.message) {
         const diag = el(chat, 'details')
@@ -2042,7 +2042,7 @@ async function refresh(pid) {
             const { trace, max } = s.queue.repair
             if (
               !confirm(
-                '从失败源码继续验证，最多再调用混元修复 ' +
+                '从失败源码继续验证，最多再调用DeepSeek修复 ' +
                   MAX_REPAIRS +
                   ' 次，预估上限 ' +
                   money(max) +

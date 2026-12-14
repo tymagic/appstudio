@@ -2,9 +2,9 @@ services:
   studio:
     environment:
       MODEL_ENABLED: "yes"
-      OPENAI_MODEL: ${HY_ENDPOINT:?Set HY_ENDPOINT to the free Hy4 Flash endpoint}
+      OPENAI_MODEL: ${HY_ENDPOINT:?Set HY_ENDPOINT to the DeepSeek V4.1 Flash endpoint}
       OPENAI_BASE_URL: https://tokenhub.tencentmaas.com/v1
-      INPUT_PRICE: "0.5"
-      OUTPUT_PRICE: "2"
+      INPUT_PRICE: "1"
+      OUTPUT_PRICE: "4"
     volumes:
-      - /home/ubuntu/.studio-tokenhub:/run/secrets/hy:ro
+      - /home/ubuntu/.studio-deepseek:/run/secrets/hy:ro

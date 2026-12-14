@@ -59,8 +59,8 @@ async function start() {
       MODEL_ENABLED: 'yes',
       OPENAI_MODEL: 'ep-test',
       OPENAI_BASE_URL: 'https://tokenhub.tencentmaas.com/v1',
-      INPUT_PRICE: '0.5',
-      OUTPUT_PRICE: '2',
+      INPUT_PRICE: '1',
+      OUTPUT_PRICE: '4',
     },
   })
   child.stderr.pipe(process.stderr)
