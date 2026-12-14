@@ -153,7 +153,7 @@ export const catalog = [
     /次数|已达 .*次|额度已用完/,
     '已达到调用次数上限',
     'Call limit reached.',
-    'server.mjs · attempts、日限和累计次数',
+    'server.mjs · attempts、全站每日调用上限',
   ],
   [
     'COST_001',

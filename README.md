@@ -133,8 +133,8 @@ flowchart LR
 | --- | --- |
 | 启动服务 | [server.mjs](server.mjs) 打开 SQLite，建表并补齐版本记录。同一进程分别监听工作台与作品站点端口。 |
 | 打开工作台 | [app.js](app.js#L2031) 请求 `/api/session`。首次访问设置匿名 Cookie，随后按 URL 进入首页或已有项目。 |
-| 首次提交生成 | [生成接口](server.mjs#L1272) 在事务中预留用量并创建项目，初始版本号为 0。提交成功后启动生成。打开首页不会创建空项目。 |
-| 打开已发布作品 | [站点入口](server.mjs#L968) 校验发布状态。[浏览器运行时](runtime.js) 从 `/s/{id}` 加载入口，再请求 `/data/{id}` 获取快照。生成的 React 应用在隔离页面中启动，按项目读取当前浏览器保存的状态。 |
+| 首次提交生成 | [生成接口](server.mjs#L1273) 在事务中预留用量并创建项目，初始版本号为 0。提交成功后启动生成。打开首页不会创建空项目。 |
+| 打开已发布作品 | [站点入口](server.mjs#L969) 校验发布状态。[浏览器运行时](runtime.js) 从 `/s/{id}` 加载入口，再请求 `/data/{id}` 获取快照。生成的 React 应用在隔离页面中启动，按项目读取当前浏览器保存的状态。 |
 
 发布使用共享站点服务，每个作品拥有独立链接。默认不为作品开通后端或数据库。正式版的[站点访问链路](production/README.md#发布后的站点访问)单独说明普通发布和全球发布。
 
@@ -311,7 +311,7 @@ SCOPE_001 | 项目已更新，请重新圈选 | Project updated. Select the regi
 DATA_002 | 请检查草稿并刷新项目版本 | Check your draft and refresh the project version. | server.mjs · draft、rev
 MODEL_001 | 模型服务限流或额度不足，请稍后重试 | Provider rate limit or quota reached. Try later. | engine.mjs · 上游 HTTP 429、免费额度
 RATE_001 | 请求过于频繁，请稍后重试 | Too many requests. Try again later. | server.mjs · tooFast、reserve 时间窗口
-RATE_002 | 已达到调用次数上限 | Call limit reached. | server.mjs · attempts、日限和累计次数
+RATE_002 | 已达到调用次数上限 | Call limit reached. | server.mjs · attempts、全站每日调用上限
 COST_001 | 请核对估算或用量后重试 | Review the estimate or usage before retrying. | server.mjs · 估算、usage、settled
 SIZE_001 | 请精简内容或拆分需求 | Reduce the input or split the request. | server.mjs · 请求大小、上下文和输出长度
 BUILD_001 | 构建失败，请检查代码诊断 | Build failed. Review code diagnostics. | check.mjs / verify.mjs · TypeScript、构建

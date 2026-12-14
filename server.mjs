@@ -401,14 +401,17 @@ async function generate(
         if (round) {
           if (round >= q.rounds) throw Error('当前工程仅预留一次调用，修复未执行')
           const info = get('SELECT network FROM model_calls WHERE id=?', key)
-          const day = get('SELECT day FROM runs WHERE id=?', key).day
-          const count = usage(info.network, day)
-          if (count.total >= 100 || count.today >= 40) throw Error('全站调用次数已达上限，修复已暂停')
-          if (count.burst >= 2 || count.rpm >= 5) {
+          // 修复可能跨越北京时间零点，等待限流窗口后按实际发起日期重新检查。
+          let day = modelDay()
+          let reason = callLimit(info.network, day)
+          if (reason === burstLimit) {
             event('修复', '等待调用频率窗口恢复，随后继续复验')
             await waitForRate(61000, undefined, { signal: controller.signal })
             cancelled()
+            day = modelDay()
+            reason = callLimit(info.network, day)
           }
+          if (reason) throw Error(reason + '，修复已暂停')
           run('INSERT INTO attempts VALUES(?,?,?,?)', owner, info.network, day, Date.now())
         }
         event(
@@ -561,15 +564,21 @@ if (!get('SELECT 1 FROM attempts'))
 db.exec(
   'CREATE TABLE IF NOT EXISTS suggestion_usage(tokens INTEGER); INSERT INTO suggestion_usage SELECT 0 WHERE NOT EXISTS (SELECT 1 FROM suggestion_usage)',
 )
-function usage(network, day) {
+// 生成、推荐、选区分析和修复共用日额度。历史调用只用于统计。
+const dailyCallLimit = 2000
+const burstLimit = '调用频繁，请 60 秒后重试'
+const modelDay = () => new Date(Date.now() + 28800000).toISOString().slice(0, 10)
+function callLimit(network, day) {
   const cutoff = Date.now() - 60000
-  return get(
-    'SELECT count(*) total,sum(day=?) today,sum(ts>? AND network=?) burst,sum(ts>?) rpm FROM attempts',
+  const stats = get(
+    'SELECT sum(day=?) today,sum(ts>? AND network=?) burst,sum(ts>?) rpm FROM attempts',
     day,
     cutoff,
     network,
     cutoff,
   )
+  if (stats.today >= dailyCallLimit) return '全站今日已达 ' + dailyCallLimit + ' 次，明日重置'
+  return stats.burst >= 2 || stats.rpm >= 5 ? burstLimit : null
 }
 const quota = quotaReader()
 let suggesting = false
@@ -579,15 +588,7 @@ function takeCall(owner, network, day) {
   if (suggesting) return '模型调用频繁，请稍后重试'
   if (get("SELECT 1 FROM model_calls JOIN runs USING(id) WHERE status='进行中'"))
     return '混元正在处理其他任务，请稍后重试'
-  const stats = usage(network, day)
-  const reason =
-    stats.total >= 100
-      ? '演示期已达 100 次调用'
-      : stats.today >= 40
-        ? '全站今日已达 40 次，明日重置'
-        : stats.burst >= 2 || stats.rpm >= 5
-          ? '调用频繁，请 60 秒后重试'
-          : null
+  const reason = callLimit(network, day)
   if (reason) return reason
   run('INSERT INTO attempts VALUES(?,?,?,?)', owner, network, day, Date.now())
 }

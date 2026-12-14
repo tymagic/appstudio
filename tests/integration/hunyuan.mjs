@@ -118,11 +118,17 @@ try {
   assert.equal(fresh.rounds, 4)
   await done(d, await d('create', fresh, 202))
   const limits = new DatabaseSync(db)
-  for (let i = 9; i < 40; i++)
-    limits.prepare('INSERT INTO attempts VALUES(?,?,?,0)').run(seed.owner, seed.network, seed.day)
+  // 模拟历史用量与日限边界，不调用真实模型。
+  const insert = limits.prepare('INSERT INTO attempts VALUES(?,?,?,0)')
+  insert.run(seed.owner, seed.network, '2000-01-01')
+  limits.exec('BEGIN')
+  for (let i = 9; i < 1999; i++) insert.run(seed.owner, seed.network, seed.day)
+  limits.exec('COMMIT')
+  await done(d, await d('create', await d('quote', { prompt }), 202))
+  assert.equal(limits.prepare('SELECT count(*) n FROM attempts WHERE day=?').get(seed.day).n, 2000)
   limits.close()
   const blocked = await d('create', await d('quote', { prompt }), 429)
-  assert.match(blocked.error, /全站今日/)
+  assert.match(blocked.error, /全站今日已达 2000 次/)
   console.log('PASS ninth IP call, seventh session call, global daily limit')
   console.log(
     'PASS Hy4 concurrency, idempotency, token cost, persisted IP burst, reject legacy mode and no lockout from pending costs or historical tokens',
