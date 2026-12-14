@@ -295,15 +295,7 @@ const untitled = await streamedProject([
   '@@check ' + path + '|接龙成功\n@@App.tsx\n' + signup['App.tsx'] + '\n@@style.css\n' + signup['style.css'],
 ])
 assert(untitled.header.title && !untitled.interactionPending)
-await assert.rejects(
-  streamedProject([
-    planHeader +
-      '\n@@App.tsx\ncode\n@@style.css\ncss\n' +
-      Array.from({ length: 15 }, (_, i) => '@@F' + i + '.ts\nexport const v' + i + '=1').join('\n'),
-  ]),
-  /工程模块数超限/,
-)
-console.log('PASS streamed titles, fragmented markers, duplicate modules and unique file limits')
+console.log('PASS streamed titles, fragmented markers and duplicate modules')
 // 宿主负责挂载。附加脚手架不得混入模块，也不能按文件名误删被业务引用的组件。
 const hostSource =
   "import { App } from './App'\nimport {createRoot} from 'react-dom/client'\ncreateRoot(document.body).render(<App/>)"
@@ -330,7 +322,7 @@ const rerun = await engineer({
 assert.deepEqual(rerun.files, signup)
 assert(legacyFiles['App.tsx'].includes('@@index.html'))
 await assert.rejects(buildApp({ ...signup, 'main.tsx': hostSource }), /只允许静态导入/)
-const modules = Array.from({ length: 14 }, (_, i) => (i === 0 ? 'main' : 'Helper' + i))
+const modules = Array.from({ length: 32 }, (_, i) => (i === 0 ? 'main' : 'Helper' + i))
 const wide = await streamedProject([
   '测试\n显示计算结果\n@@App.tsx\n' +
     modules.map((m, i) => 'import {v' + i + "} from './" + m + "'").join('\n') +
@@ -340,7 +332,7 @@ const wide = await streamedProject([
     modules.map((m, i) => '@@' + m + '.tsx\nexport const v' + i + '=' + i).join('\n') +
     '\n@@style.css\ndiv{color:red}',
 ])
-assert.equal(Object.keys(wide.files).length, 16)
+assert.equal(Object.keys(wide.files).length, modules.length + 2)
 assert(wide.files['main.tsx'])
 let graphRounds = 0
 await assert.rejects(
@@ -366,7 +358,7 @@ await assert.rejects(
   /Offer.ts 未从 App.tsx 引用.*停止重复调用/,
 )
 assert.equal(graphRounds, 3)
-console.log('PASS shared project contract, host-only pruning, live main, 16 files and bounded graph repairs')
+console.log('PASS shared project contract, host-only pruning, live main, 34 files and bounded graph repairs')
 const history = [
   ...Object.entries(legacyFiles).map(([file, code]) => ({ role: '执行', file, code })),
   { role: '修复', text: '构建失败 · main.tsx 未从 App.tsx 引用 · 诊断' },

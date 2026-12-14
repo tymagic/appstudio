@@ -87,9 +87,16 @@ test('计划只允许明确的验收条件，不采信虚构的交付结果', ()
   assert.throws(() => validatePlan('标题\n需求\n@@check 只有操作'))
   assert.deepEqual(normalizeStep(['保存', '出现“完成”'], '完成'), ['保存', '完成'])
 })
-test('限制工程文件数量、路径与总字符数，允许恰好等于上限', () => {
+test('按总字符数和路径校验工程，不限制文件数量', () => {
   const files = { 'App.tsx': 'a'.repeat(44999), 'style.css': 'b' }
   assert.doesNotThrow(() => validateFiles(files))
+  const modules = Object.fromEntries(
+    Array.from({ length: 128 }, (_, i) => ['F' + i + '.ts', 'export const v' + i + '=1']),
+  )
+  assert.doesNotThrow(() =>
+    validateFiles({ 'App.tsx': 'function App(){}', 'style.css': 'body{}', ...modules }),
+  )
+  assert.throws(() => validateFiles({ ...files, ...modules }), /工程文件错误/)
   for (const f of [
     {},
     { ...files, 'style.css': 'aa' },
@@ -97,7 +104,6 @@ test('限制工程文件数量、路径与总字符数，允许恰好等于上�
     { ...files, 'bad.ts': false },
     { ...files, 'app.ts': '' },
     { ...files, 'UI.tsx': '', 'ui.ts': '' },
-    { ...files, ...Object.fromEntries(Array.from({ length: 15 }, (_, i) => ['F' + i + '.ts', ''])) },
   ])
     assert.throws(() => validateFiles(f), /工程文件错误/)
 })
