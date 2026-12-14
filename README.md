@@ -36,6 +36,8 @@
 
 ![已上线的键盘定制页，顶部提供打开网站、复制链接、下线和更新发布操作](docs/images/publish.png)
 
+首页「已发布」按当前浏览器会话展示在线项目。点击「访问网站」查看发布版本，点击「继续编辑」打开最新工程。若两个版本不同，卡片会提示「有修改未发布」。下线后项目仍保留在「最近项目」。
+
 ## 亮点功能
 
 ### 圈选
@@ -46,6 +48,7 @@
 
 - 一次最多圈选六处。点击编号可以重选、编辑或删除，最后点击底部「提交」，合并成一次修改。
 - [选区建议](ROLE-PROMPTS.md#选区建议系统提示词)只使用位置和元素标识，不发送截图或输入框内容。建议加载失败时仍可手动输入。
+- 圈选单个静态标题改名时，若能唯一定位，模型只接收名称和附近的源码并返回新文字。大型工程的其他圈选采用增量修改，保留未涉及的文件。
 - 项目版本变化后需要重新圈选。发布前可检查代码差异，确认选区外的内容没有意外变化。
 
 交互参考 [Lovable 多选与批注](https://docs.lovable.dev/features/preview-toolbar)。
@@ -360,6 +363,7 @@ MODEL_001 | 模型服务限流或额度不足，请稍后重试 | Provider rate 
 RATE_001 | 请求过于频繁，请稍后重试 | Too many requests. Try again later. | server.mjs · tooFast 站点、构建与探测请求保护
 RATE_002 | 已达到调用次数上限 | Call limit reached. | server.mjs · attempts、全站每日调用上限
 COST_001 | 请核对估算或用量后重试 | Review the estimate or usage before retrying. | server.mjs · 估算、usage、settled
+SIZE_002 | 项目源码和修改上下文合计超过 192 KiB，请减少已有源码或分开编辑。 | Project source and edit context exceed 192 KiB. Reduce the source or edit separately. | server.mjs · inputSize，区分已有项目与用户输入
 SIZE_001 | 请精简内容或拆分需求 | Reduce the input or split the request. | server.mjs · 请求大小、上下文和输出长度
 BUILD_001 | 构建失败，请检查代码诊断 | Build failed. Review code diagnostics. | check.mjs / verify.mjs · TypeScript、构建
 BUILD_002 | 交互验证失败，请检查预览 | Interaction checks failed. Inspect the preview. | verify.mjs · 浏览器验收

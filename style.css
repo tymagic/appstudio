@@ -1834,6 +1834,64 @@ body:has(> .demoExpiry):has(.panes) {
   padding: 10px 24px;
 }
 
+.publishedProjects h2 span {
+  margin-left: 8px;
+  padding: 2px 8px;
+  font-size: 13px;
+  vertical-align: middle;
+  color: #475467;
+  background: #f2f4f7;
+  border-radius: 12px;
+}
+.publishedProjects small {
+  color: #667085;
+}
+.liveProject {
+  min-width: 0;
+  border: 1px solid #e0e4ea;
+  border-radius: 14px;
+  padding: 16px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.liveProject strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.liveProject small::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #19966b;
+  margin-right: 7px;
+  vertical-align: 1px;
+}
+.liveProject div {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.liveProject a,
+.liveProject button {
+  font-size: 13px;
+  font-weight: 600;
+}
+.liveProject a {
+  color: #1556cc;
+  text-decoration: none;
+}
+.liveProject a:hover {
+  text-decoration: underline;
+}
+.liveProject button {
+  padding: 6px 10px;
+}
 .recentTop {
   display: flex;
   align-items: center;

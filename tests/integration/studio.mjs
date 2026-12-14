@@ -87,9 +87,14 @@ try {
   const published = await post('publish', { ...ref, rev: s.rev })
   assert.equal(published.url, site + '/s/' + ref.pid)
   assert.equal((await fetch(published.url)).status, 200)
+  const [live] = await post('list', { summary: true })
+  assert.equal(live.url, published.url)
+  assert.equal(live.pendingChanges, 0)
+  assert.deepEqual(await post('list', { summary: true }, 200, 'studio=' + 'a'.repeat(48)), [])
   assert.equal((await fetch(site + '/api/session')).status, 404)
   await post('offline', { ...ref, rev: published.rev })
   assert.equal((await fetch(published.url)).status, 410)
+  assert.equal((await post('list', { summary: true }))[0].url, null)
   const original = await post('get', ref)
   const rejected = await post(
     'template-save',

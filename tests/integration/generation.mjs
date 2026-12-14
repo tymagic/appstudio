@@ -658,3 +658,54 @@ for (const repeat of [false, true]) {
   assert.deepEqual(called, [1, 2])
 }
 console.log('PASS atomic patch rejection, clean retries and early termination on repeated invalid edits')
+
+// 大工程中的小改动只应改变目标文字，无关代码包括中文和同名业务字段必须保持原样。
+const portfolio = {
+  header: { type: 'source', title: '作品集' },
+  files: {
+    'App.tsx':
+      "function App(){const location='广州';const confirm=()=>location;const data={parent:'设计',prompt:'请输入'};return <main><h1>Lin Studio</h1><p role=\"alert\">{data.parent} {data.prompt} {confirm()} https://example.org</p></main>}",
+    'style.css': 'main{color:green}/*' + '中文'.repeat(8000) + '*/',
+  },
+}
+for (const [selection, expected] of [
+  ['选区 1,1,200,30 / 390×844 HEADER>H1:1', true],
+  ['选区 1,1,200,30 / 390×844 HEADER:1', false],
+]) {
+  const input = requestData('1. 改个水果的名字', portfolio, selection)
+  const payload = JSON.parse(input[1].content)
+  if (expected) {
+    assert.equal(payload.rename, 'Lin Studio')
+    assert.ok(input[1].content.length < 500)
+  } else assert.equal(payload.localized, true)
+  const result = await engineer({
+    input,
+    base: portfolio,
+    event() {},
+    emit() {},
+    signal: new AbortController().signal,
+    async call(m, round, send) {
+      assert.equal(round, 0)
+      send(
+        JSON.stringify(
+          expected ? { text: '芒果 Studio' } : [{ file: 'App.tsx', old: 'Lin Studio', new: '芒果 Studio' }],
+        ),
+      )
+    },
+  })
+  assert.deepEqual(result.files, {
+    ...portfolio.files,
+    'App.tsx': portfolio.files['App.tsx'].replace('Lin Studio', '芒果 Studio'),
+  })
+}
+for (const snippet of [
+  'window.fetch("/api")',
+  'alert("x")',
+  'window.location.href="https://example.org"',
+  'window.open("x")',
+])
+  await assert.rejects(
+    buildApp(files('function App(){' + snippet + ';return <p>OK</p>}')),
+    /App.tsx:1:\d+ · 沙箱不支持浏览器接口/,
+  )
+console.log('PASS local label edit, large-project patch, business identifiers and browser-only checks')

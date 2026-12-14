@@ -96,6 +96,26 @@ try {
   assert.deepEqual(await a('create', q), ref)
   await done(a, ref)
   assert.equal((await a('get', ref)).runs[0].price, 201)
+  const testDb = new DatabaseSync(db)
+  const row = testDb.prepare('SELECT id,source,rev FROM projects WHERE id=?').get(ref.pid)
+  const portfolio = JSON.parse(row.source)
+  portfolio.files['style.css'] += '/*' + '测试'.repeat(8000) + '*/'
+  testDb.prepare('UPDATE projects SET source=? WHERE id=?').run(JSON.stringify(portfolio), row.id)
+  const scoped = await a('prepare', {
+    pid: row.id,
+    rev: row.rev,
+    target: '选区 1,2,80,25 / 390×844 BUTTON:1',
+    prompt: '1. 改个水果的名字',
+  })
+  assert.ok(scoped.estimate.bytesIn < 3000)
+  const large = await a('prepare', {
+    pid: row.id,
+    rev: row.rev,
+    target: '选区 1,2,80,25 / 390×844 BUTTON:1',
+    prompt: '调整按钮圆角',
+  })
+  assert.ok(large.estimate.bytesIn > 38500)
+  testDb.close()
   await done(b, await b('create', r, 202))
   await stop()
   await start()

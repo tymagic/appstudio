@@ -108,7 +108,8 @@ function verifyOnce(files, smoke, autoRepair, steps) {
       let raw = ''
       c.stdout.setEncoding('utf8')
       c.stdout.on('data', (v) => (raw += v))
-      c.on('exit', () => finish(raw))
+      // 等待 stdout 全部读完，避免大工程的 JSON 被截断。
+      c.on('close', () => finish(raw))
       c.on('error', fail)
       c.stdin.end(JSON.stringify(files))
     } else fail()

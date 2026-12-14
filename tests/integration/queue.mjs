@@ -488,7 +488,8 @@ try {
   const address = page.locator('#tools a')
   await address.waitFor()
   const site = await browser.newPage()
-  await site.goto(await address.getAttribute('href'))
+  const publicUrl = await address.getAttribute('href')
+  await site.goto(publicUrl)
   await site.frameLocator('iframe').getByText('演示', { exact: true }).waitFor()
   await site.close()
   await page.fill('#prompt', '换成绿色按钮')
@@ -498,6 +499,14 @@ try {
   console.log(
     'PASS unconfirmed interaction saved, previewed, published, queue unblocked and next version verified',
   )
+  const currentProject = page.url()
+  await page.goto(origin)
+  const liveCard = page.locator('.liveProject').filter({ has: page.locator('a[href="' + publicUrl + '"]') })
+  await liveCard.waitFor()
+  assert.match(await liveCard.innerText(), /有修改未发布/)
+  await liveCard.getByText('继续编辑').click()
+  await page.waitForURL(currentProject)
+  console.log('PASS published snapshot links and edit navigation')
   await coverage.finish(page)
   assert.deepEqual(errors, [])
   console.log(

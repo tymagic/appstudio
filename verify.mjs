@@ -348,6 +348,68 @@ function repairChildId(program, diagnostics, sources) {
     return { [name]: next }
   }
 }
+// 仅检查实际语法节点与浏览器全局绑定。文案、注释、业务字段和同名局部函数不参与关键字匹配。
+function checkBrowserAccess(program, names) {
+  const checker = program.getTypeChecker()
+  const blocked = new Set([
+    'fetch',
+    'eval',
+    'Function',
+    'XMLHttpRequest',
+    'WebSocket',
+    'Worker',
+    'navigator',
+    'location',
+    'opener',
+    'parent',
+    'postMessage',
+    'indexedDB',
+    'alert',
+    'prompt',
+    'confirm',
+    'open',
+    'cookie',
+    'innerHTML',
+  ])
+  for (const name of names) {
+    const file = program.getSourceFile(name)
+    function stop(node, reason) {
+      const pos = file.getLineAndCharacterOfPosition(node.getStart())
+      throw Error(name + ':' + (pos.line + 1) + ':' + (pos.character + 1) + ' · ' + reason)
+    }
+    function inspect(node) {
+      if (ts.isTypeNode(node)) return
+      if (ts.isWhileStatement(node) || ts.isDoStatement(node)) stop(node, '请使用有界迭代')
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const tag = node.tagName.getText()
+        if (/^(iframe|script|object|embed|link|meta|base)$/.test(tag)) stop(node, '沙箱不支持元素 ' + tag)
+        for (const attr of node.attributes.properties) {
+          if (!ts.isJsxAttribute(attr)) continue
+          if (attr.name.getText() === 'dangerouslySetInnerHTML') stop(attr, '请使用 React 文本节点')
+          if (
+            tag === 'a' &&
+            attr.name.getText() === 'href' &&
+            !(
+              attr.initializer &&
+              ts.isStringLiteral(attr.initializer) &&
+              attr.initializer.text.startsWith('#')
+            )
+          )
+            stop(attr, '链接仅支持页内锚点')
+        }
+      }
+      if (ts.isIdentifier(node) && blocked.has(node.text)) {
+        const symbol = ts.isShorthandPropertyAssignment(node.parent)
+          ? checker.getShorthandAssignmentValueSymbol(node.parent)
+          : checker.getSymbolAtLocation(node)
+        if (symbol?.declarations?.some((d) => program.isSourceFileDefaultLibrary(d.getSourceFile())))
+          stop(node, '沙箱不支持浏览器接口 ' + node.text + '，请改用本地状态')
+      }
+      ts.forEachChild(node, inspect)
+    }
+    inspect(file)
+  }
+}
 function compile(files) {
   const source = files[app],
     css = files['style.css']
@@ -379,29 +441,16 @@ function compile(files) {
   for (const name of names) {
     const text = sources[name]
     const ast = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true)
-    // Mask only a literal ARIA role, never a JS expression or handler.
-    let scan = text
-    function inspectRole(n) {
-      if (
-        ts.isJsxAttribute(n) &&
-        n.name.getText(ast) === 'role' &&
-        n.initializer &&
-        ts.isStringLiteral(n.initializer) &&
-        n.initializer.text === 'alert'
-      ) {
-        const start = n.initializer.getStart(ast)
-        scan = scan.slice(0, start) + ' '.repeat(n.initializer.end - start) + scan.slice(n.initializer.end)
-      }
-      ts.forEachChild(n, inspectRole)
-    }
-    if (text.includes('alert')) inspectRole(ast)
+    // 编译指令必须在创建 TypeScript Program 前拦截，避免解析外部声明。
     if (
-      /\b(require|eval|Function|fetch|XMLHttpRequest|WebSocket|Worker|navigator|location|opener|parent|postMessage|innerHTML|dangerouslySetInnerHTML|indexedDB|document\.cookie|window\.open|alert|prompt|confirm)\b|<\s*(iframe|script|object|embed|link|meta|base|a)\b|\/\/\/\s*<|@ts-|\bwhile\s*\(|https?:\/\//.test(
-        scan.replaceAll('http://www.w3.org/2000/svg', ''),
-      ) ||
-      /@import|url\s*\(|https?:/i.test(css)
+      ast.referencedFiles.length ||
+      ast.typeReferenceDirectives.length ||
+      ast.libReferenceDirectives.length ||
+      ast.hasNoDefaultLib ||
+      ast.commentDirectives?.length ||
+      ast.checkJsDirective?.enabled === false
     )
-      throw Error(name + ' 仅允许自包含 React 代码，去掉外部资源、导航、弹窗或危险调用')
+      throw Error(name + ' 禁止引用外部声明或关闭类型检查')
     if (autoRepair) {
       // 沙箱已单独注入本工程的 style.css，仅移除同一文件的重复副作用导入。
       const styles = ast.statements.filter(
@@ -507,6 +556,7 @@ function compile(files) {
         : undefined
     })
   const program = ts.createProgram(names, opts, host)
+  checkBrowserAccess(program, names)
   const output = new Map()
   const result = program.emit(undefined, (filename, code) => {
     if (filename.endsWith('.js')) output.set('./' + filename.slice(0, -3), code)
@@ -917,9 +967,12 @@ if (socket) {
     })
     .listen(socket)
 } else {
-  const input = await import('node:fs')
   try {
-    console.log(JSON.stringify(await verify(JSON.parse(input.readFileSync(0, 'utf8')))))
+    // Windows 管道的大输入可能分块到达，不能同步等待发送端关闭。
+    process.stdin.setEncoding('utf8')
+    let raw = ''
+    for await (const chunk of process.stdin) raw += chunk
+    console.log(JSON.stringify(await verify(JSON.parse(raw))))
   } catch (e) {
     console.log(JSON.stringify({ error: e.message }))
   }

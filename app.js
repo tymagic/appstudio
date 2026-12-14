@@ -327,6 +327,34 @@ function resetTarget() {
   $('#target').replaceChildren()
   $('#prompt').oninput()
 }
+// 发布快照与当前工程可不同。访问链接指向线上快照，编辑入口始终打开最新工程。
+function publishedProjects(wrap, projects) {
+  const live = projects.filter((row) => row.live && row.url)
+  const section = el(wrap, 'section', undefined, null, 'publishedProjects')
+  section.setAttribute('aria-label', '已发布')
+  const top = el(section, 'div', undefined, null, 'recentTop')
+  const title = el(top, 'h2', '已发布')
+  el(title, 'span', String(live.length))
+  if (!live.length) {
+    el(section, 'small', '发布上线后，网站和访问链接会显示在这里。')
+    return
+  }
+  const list = el(section, 'div', undefined, null, 'recentGrid')
+  for (const row of live) {
+    const card = el(list, 'article', undefined, null, 'liveProject')
+    const label = el(card, 'strong', row.liveTitle || row.title)
+    label.title = label.textContent
+    el(card, 'small', row.pendingChanges ? '线上版本 · 有修改未发布' : '线上版本 · 已同步')
+    const actions = el(card, 'div')
+    const link = el(actions, 'a', '访问网站 ↗')
+    link.href = row.url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    btn(actions, '继续编辑', () => {
+      location.hash = row.id
+    })
+  }
+}
 async function home() {
   state = null
   const head = header()
@@ -338,6 +366,7 @@ async function home() {
     '<h1>你想做一个什么<span>产品</span>？</h1><p>用一句话描述想法，和 Agent 一起创建、修改并发布网页。</p>'
   composer(intro, false)
   await marketplace(wrap)
+  publishedProjects(wrap, projects)
   if (projects.length) {
     const top = el(wrap, 'div', undefined, null, 'recentTop')
     el(top, 'h2', '最近项目')

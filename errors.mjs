@@ -163,8 +163,15 @@ export const catalog = [
     'server.mjs · 估算、usage、settled',
   ],
   [
+    'SIZE_002',
+    /项目上下文超过输入容量/,
+    '项目源码和修改上下文合计超过 192 KiB，请减少已有源码或分开编辑。',
+    'Project source and edit context exceed 192 KiB. Reduce the source or edit separately.',
+    'server.mjs · inputSize，区分已有项目与用户输入',
+  ],
+  [
     'SIZE_001',
-    /超长|过长|超出容量|过大|KiB/,
+    /超长|过长|超出容量|过大|KiB|请求超过/,
     '请精简内容或拆分需求',
     'Reduce the input or split the request.',
     'server.mjs · 请求大小、上下文和输出长度',
