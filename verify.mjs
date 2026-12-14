@@ -1,5 +1,6 @@
 // 对不可信工程先检查模块边界，再执行类型检查、编译与隔离浏览器验收。
 import http from 'node:http'
+import { posix } from 'node:path'
 import ts from 'typescript'
 import { chromium } from 'playwright-core'
 import { parseActions } from './acceptance.mjs'
@@ -448,14 +449,35 @@ function detachedHosts(files) {
   validateFiles(sources)
   const names = Object.keys(sources).filter((n) => n !== 'style.css')
   const modules = new Map(names.map((n) => ['./' + n.split('.')[0], n]))
+  // 仅重写静态导入语法节点，保留注释与字符串。解析范围严格限于本次输入中的虚拟文件。
+  const paths = new Map(files.preflight.paths)
+  const originals = new Map([...paths].map(([path, name]) => [name, path]))
+  const rewrites = {}
+  function resolveImport(name, spec) {
+    if (!/^(?:\.{1,2}|@)\//.test(spec)) return spec
+    const dir = posix.dirname(originals.get(name) || name)
+    const path = spec.startsWith('@/') ? posix.join('src', spec.slice(2)) : posix.join(dir, spec)
+    if (path === '..' || path.startsWith('../') || posix.isAbsolute(path)) return spec
+    const direct = paths.get(path)
+    if (direct === 'style.css') return './style.css'
+    const base = path.replace(/\.[jt]sx?$/i, '')
+    const choices = [base, base + '/index']
+      .flatMap((p) => ['.ts', '.tsx', '.js', '.jsx'].map((ext) => paths.get(p + ext)))
+      .filter(Boolean)
+    const target = direct || (choices.length === 1 ? choices[0] : null)
+    return target ? './' + target.split('.')[0] : spec
+  }
   const graph = new Map()
   const hosts = new Set()
   for (const name of names) {
     const ast = ts.createSourceFile(name, sources[name], ts.ScriptTarget.Latest, true)
     const deps = []
+    const edits = []
     for (const stmt of ast.statements) {
       if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
-      const path = stmt.moduleSpecifier.text
+      const path = resolveImport(name, stmt.moduleSpecifier.text)
+      if (path !== stmt.moduleSpecifier.text)
+        edits.push({ start: stmt.moduleSpecifier.getStart() + 1, end: stmt.moduleSpecifier.end - 1, path })
       const target = modules.get(path)
       if (target) deps.push(target)
       if (target === app || /^react-dom(?:\/client)?$/.test(path)) hosts.add(name)
@@ -465,6 +487,11 @@ function detachedHosts(files) {
       /\b(?:createRoot|hydrateRoot|ReactDOM)\b/.test(sources[name])
     )
       hosts.add(name)
+    if (edits.length) {
+      let text = sources[name]
+      for (const { start, end, path } of edits.reverse()) text = text.slice(0, start) + path + text.slice(end)
+      rewrites[name] = text
+    }
     graph.set(name, deps)
   }
   const live = new Set()
@@ -474,7 +501,7 @@ function detachedHosts(files) {
     graph.get(name).forEach(visit)
   }
   visit(app)
-  return [...hosts].filter((n) => !live.has(n))
+  return { detached: [...hosts].filter((n) => !live.has(n)), rewrites }
 }
 function compile(files) {
   const source = files[app],
@@ -1041,7 +1068,7 @@ async function checkInteraction(frame, files, compiled) {
 }
 
 async function verify(files) {
-  if (files.preflight === true) return { detached: detachedHosts(files) }
+  if (files.preflight) return detachedHosts(files)
   const compiled = compile(files)
   if (compiled.typeFixes) return compiled
   const linux = process.platform === 'linux'

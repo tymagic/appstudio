@@ -393,6 +393,19 @@ const bounded = await buildApp(loops, null, true)
 assert.equal(bounded.correctedFiles['App.tsx'].match(/迭代次数超限/g).length, 2)
 await assert.rejects(buildApp(files('function App(){while(true){} return <div/>}'), null, true), /有界迭代/)
 console.log('PASS recover coherent source, bounded array iteration and unbounded loop rejection')
+// 附件只能作为边界，两个同名业务组件需要解析到不同的虚拟模块。
+const nested = await streamedProject([
+  "计数器\n点击增加\n@@check 增加|结果3\n@@src/App.tsx\nimport {Left} from './left/my-card'\nimport {right} from '@/right/my-card.ts'\nimport './App.css'\nfunction App(){return <Left value={right}/>}\n",
+  "@@src/left/my-card.tsx\nimport {plus} from '../math/index.ts'\nexport function Left({value}:{value:number}){const [n,set]=React.useState(value);return <div><button onClick={()=>set(plus(n))}>增加</button><p>结果{n}</p></div>}\n",
+  '@@src/right/my-card.ts\nexport const right=2\n@@src/math/index.ts\nexport function plus(v:number){return v+1}\n@@src/App.css\np{color:red}\n@@style.css\nbutton{padding:8px}\n@@README.md\n启动命令\n@@public/icon.svg\n<svg/>',
+])
+assert(!nested.interactionPending)
+assert.match(nested.files['App.tsx'], /\.\/my_card_2/)
+assert.match(nested.files['my_card.tsx'], /\.\/index/)
+assert.equal(nested.files['style.css'], 'p{color:red}\nbutton{padding:8px}')
+assert.equal(Object.keys(nested.files).length, 5)
+await assert.rejects(streamedProject([planHeader + '\n@@App.tsx\ncode\n@@../escape.ts\ncode']), /路径不安全/)
+console.log('PASS virtual paths, import resolution, CSS merge, trailing attachments and traversal rejection')
 const repairedRounds = []
 const repairedPlan = await planCase(
   malformed,

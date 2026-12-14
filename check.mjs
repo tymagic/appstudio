@@ -4,10 +4,14 @@ import { spawn } from 'node:child_process'
 import { validateFiles, MAX_SOURCE_LENGTH } from './project-contract.mjs'
 export { validateFiles }
 // 仅对生成候选和失败任务副本进行预检。手动保存与发布继续严格验证，不改用户源码。
-export async function inspectGenerated(files) {
+export async function inspectGenerated(files, paths = []) {
   validateFiles(files)
-  if (Object.keys(files).length === 2) return []
-  const { detached } = await verifyOnce(files, null, false, null, undefined, true)
+  const { detached, rewrites = {} } = await verifyOnce(files, null, false, null, undefined, { paths })
+  const changes = Object.entries(rewrites).map(([file, code]) => ({ file, code }))
+  if (changes.length) {
+    validateChanges(files, changes)
+    Object.assign(files, rewrites)
+  }
   if (
     !Array.isArray(detached) ||
     detached.some((n) => !Object.hasOwn(files, n) || n === 'App.tsx' || n === 'style.css')
@@ -69,7 +73,7 @@ async function runChecks(files, smoke, autoRepair, steps, onCorrection, inputs =
 }
 function verifyOnce(files, smoke, autoRepair, steps, inputs, preflight = false) {
   validateFiles(files)
-  files = { ...files, smoke, autoRepair, steps, inputs, ...(preflight ? { preflight: true } : {}) }
+  files = { ...files, smoke, autoRepair, steps, inputs, ...(preflight ? { preflight } : {}) }
   return new Promise((resolve, reject) => {
     const fail = () => reject(Error('验证容器繁忙或超时，已保留原版本'))
     function finish(raw) {

@@ -2,7 +2,7 @@
 import { MAX_REPAIRS } from './agents.mjs'
 import { parseActions, mayStartInForm } from './acceptance.mjs'
 import { buildForDelivery, validateChanges, inspectGenerated } from './check.mjs'
-import { projectRules, MAX_SOURCE_LENGTH, moduleName } from './project-contract.mjs'
+import { projectRules, MAX_SOURCE_LENGTH, generatedNames } from './project-contract.mjs'
 const hostFile =
   /^(?:(?:tsconfig|package)(?:\.[\w-]+)?\.json|(?:vite|webpack|eslint|postcss|tailwind)\.config\.[cm]?[jt]s|index\.html|vite-env\.d\.ts)$/i
 export const rolePrompts = Object.freeze({
@@ -482,11 +482,12 @@ export async function engineer({
     })
   }
   let writing
+  const registry = generatedNames()
   let planHeader = ''
   const fallback = base?.header?.title || '网页应用'
   function update(final = false) {
     // 流可能刚好停在 Foo.ts 的 s 上。读到换行前不能把 Foo.tsx 判成第二个 Foo.ts。
-    const markers = [...raw.matchAll(/^@@([A-Za-z0-9_./-]+\.[A-Za-z0-9]+)[ \t]*\r?$/gm)]
+    const markers = [...raw.matchAll(/^@@[ \t]*([^\s@]+\.[a-zA-Z0-9]+|\.[\w-]+)[ \t]*\r?$/gm)]
     const last = markers.at(-1)
     if (!final && last && last.index + last[0].length === raw.length) markers.pop()
     const start = markers[0]?.index ?? -1
@@ -533,11 +534,9 @@ export async function engineer({
     const files = {}
     const seen = new Map()
     for (const [i, m] of markers.entries()) {
-      const name = m[1]
-      // 配置文件也是分隔符，禁止将配置内容拼进上一个源码文件。
-      if (hostFile.test(name)) continue
-      if (name !== 'style.css' && !moduleName.test(name))
-        throw Error('工程文件错误 · 仅支持同级 TS、TSX 与 style.css')
+      // 不支持的附件保留分隔作用，既不拼入源码也不打断模型流。
+      const name = registry.resolve(m[1])
+      if (!name) continue
       const body = raw.slice(m.index + m[0].length, markers[i + 1]?.index)
       const code = clean(final ? body : body.replace(/\n@@[^\n]*$/, ''))
       // 忽略清单、重播和中断后重新输出的前缀。不同片段保序保留，交给编译器和修复流程。
@@ -555,7 +554,7 @@ export async function engineer({
     }
     if (!final) checkpoint(raw, files)
     // 文件边界不参与增量节流。跨文件时先刷出上个文件的尾部，再通知当前写入目标。
-    const current = markers.at(-1)?.[1]
+    const current = registry.resolve(markers.at(-1)[1])
     if (!final && current === writing && Date.now() - lastAt < 165) return
     lastAt = Date.now()
     const order = Object.keys(files).filter((name) => name !== current)
@@ -644,9 +643,18 @@ export async function engineer({
     }
   }
   // 在写入可修复快照前统一入口。旧失败记录与续写候选也走同一检查。
-  if (Object.keys(files).length > 2) {
+  const paths = [...registry.paths].filter(([, name]) => Object.hasOwn(files, name))
+  const adjusted = paths.filter(([path, name]) => path !== name)
+  if (registry.ignored.size || adjusted.length) {
+    event(
+      '执行',
+      '已整理 ' + adjusted.length + ' 个文件路径，隔离 ' + registry.ignored.size + ' 个非源码附件',
+      { silent: true, ignored: [...registry.ignored].slice(0, 12), adjusted: adjusted.slice(0, 12) },
+    )
+  }
+  if (Object.keys(files).length > 2 || adjusted.length) {
     event('验证', '预检工程入口、文件边界和模块依赖')
-    const detached = await inspectGenerated(files)
+    const detached = await inspectGenerated(files, paths)
     signal.throwIfAborted()
     for (const name of detached) {
       delete files[name]

@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { query, quotaReader, parseQuota } from '../../quota.mjs'
 import { inspect, guardInput } from '../../queue.mjs'
+import { generatedNames } from '../../project-contract.mjs'
 import { validateFiles } from '../../check.mjs'
 import {
   restoreCheck,
@@ -99,6 +100,19 @@ test('计划只允许明确的验收条件，不采信虚构的交付结果', ()
   assert.throws(() => validatePlan('标题\n已通过验收'))
   assert.throws(() => validatePlan('标题\n需求\n@@check 只有操作'))
   assert.deepEqual(normalizeStep(['保存', '出现“完成”'], '完成'), ['保存', '完成'])
+})
+test('虚拟文件归一化允许附件且拒绝路径越界和多个入口', () => {
+  const names = generatedNames()
+  assert.equal(names.resolve('src/App.js'), 'App.tsx')
+  assert.equal(names.resolve('./src/App.js'), 'App.tsx')
+  assert.equal(names.resolve('assets/App.css'), 'style.css')
+  assert.equal(names.resolve('src/ui/label-item.tsx'), 'label_item.tsx')
+  assert.equal(names.resolve('more/Label_item.tsx'), 'Label_item_2.tsx')
+  for (const file of ['README.md', 'src/vite-env.d.ts', 'package.json', 'vite.config.ts', 'public/logo.svg'])
+    assert.equal(names.resolve(file), null)
+  for (const file of ['/app.tsx', '../lib.js', 'src/../lib.ts', 'C:/data.ts'])
+    assert.throws(() => names.resolve(file), /路径不安全/)
+  assert.throws(() => names.resolve('App.tsx'), /入口冲突/)
 })
 test('按总字符数和路径校验工程，不限制文件数量', () => {
   const files = { 'App.tsx': 'a'.repeat(44999), 'style.css': 'b' }

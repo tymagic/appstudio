@@ -58,6 +58,13 @@ export const catalog = [
     'engine.mjs · 规划范围',
   ],
   [
+    'SOURCE_002',
+    /工程路径不安全|工程入口冲突/,
+    '文件路径越界或入口冲突，请检查工程结构',
+    'Unsafe path or ambiguous application entry. Check project structure.',
+    'project-contract.mjs · 虚拟路径与入口',
+  ],
+  [
     'SOURCE_001',
     /工程文件重复或过多|工程模块数超限|未返回完整文件|工程文件错误/,
     '工程文件不完整或超出限制，请重试生成',

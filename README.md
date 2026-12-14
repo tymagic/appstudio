@@ -352,6 +352,7 @@ REPAIR_002 | 补丁无法唯一定位，未应用修改 | Patch ranges overlap o
 TEMPLATE_001 | 发现疑似密钥或密码，请从源码或模板信息中移除后再试。 | Remove possible credentials from the source or template fields. | server.mjs · 模板凭据检测
 TEMPLATE_002 | 个人模板已达 20 个，请先移除不再需要的模板。 | Remove an unused template before adding another. | server.mjs · 个人模板容量
 PLAN_001 | 需求需要额外的数据或权限，请先说明可用的数据和允许的实现方式。 | Specify available data and allowed capabilities. | engine.mjs · 规划范围
+SOURCE_002 | 文件路径越界或入口冲突，请检查工程结构 | Unsafe path or ambiguous application entry. Check project structure. | project-contract.mjs · 虚拟路径与入口
 SOURCE_001 | 工程文件不完整或超出限制，请重试生成 | Incomplete project or file limit exceeded. Retry generation. | engine.mjs / check.mjs · 工程文件协议
 PLAN_002 | 规划或验收步骤仍不完整，请查看诊断后重试。 | Plan or acceptance steps incomplete. Check diagnostics and retry. | engine.mjs · validatePlan
 AUTH_001 | 请用原浏览器和工作台地址打开项目 | Open the project in the original browser at the studio address. | server.mjs · Cookie、Origin、项目归属
