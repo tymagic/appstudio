@@ -262,6 +262,48 @@ async function planCase(header, answers, rounds) {
 }
 const planHeader = '接龙\n填写后提交\n@@check ' + path + '|接龙成功'
 const malformed = '接龙\n' + '摘要'.repeat(90) + '\n@@check ' + path + '|接龙成功'
+// 模拟分块停在 .ts、文件清单、重复与分段输出，确认校正不消耗额外调用。
+async function streamedProject(chunks) {
+  return engineer({
+    input: requestData('接龙', null, null),
+    emit() {},
+    event(role, text, data) {
+      assert.equal(data?.planIssue, undefined)
+    },
+    signal: new AbortController().signal,
+    async call(messages, round, send) {
+      assert.equal(round, 0)
+      for (const chunk of chunks) send(chunk)
+    },
+  })
+}
+const splitSignup = signup['App.tsx'].trim().split('\n')
+const repeated = await streamedProject([
+  '接龙' +
+    '演示'.repeat(30) +
+    '\n填写后提交\n@@check ' +
+    path +
+    '|接龙成功\n@@App.tsx\n@@style.css\n@@App.ts',
+  'x\n' + splitSignup[0] + '\n@@App.tsx\n' + splitSignup.slice(1).join('\n'),
+  '\n@@style.css\n' + signup['style.css'] + '\n@@style.css\n' + signup['style.css'],
+])
+assert(repeated.header.title.length <= 36)
+assert.equal(repeated.files['App.tsx'], signup['App.tsx'].trim())
+assert.equal(repeated.files['style.css'], signup['style.css'])
+assert(!repeated.interactionPending)
+const untitled = await streamedProject([
+  '@@check ' + path + '|接龙成功\n@@App.tsx\n' + signup['App.tsx'] + '\n@@style.css\n' + signup['style.css'],
+])
+assert(untitled.header.title && !untitled.interactionPending)
+await assert.rejects(
+  streamedProject([
+    planHeader +
+      '\n@@App.tsx\ncode\n@@style.css\ncss\n' +
+      Array.from({ length: 15 }, (_, i) => '@@F' + i + '.ts\nexport const v' + i + '=1').join('\n'),
+  ]),
+  /工程模块数超限/,
+)
+console.log('PASS streamed titles, fragmented markers, duplicate modules and unique file limits')
 const repairedRounds = []
 const repairedPlan = await planCase(
   malformed,

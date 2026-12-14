@@ -95,7 +95,7 @@ test('限制工程文件数量、路径与总字符数，允许恰好等于上�
     { ...files, 'style.css': 'aa' },
     { ...files, '../extra.ts': '' },
     { ...files, 'bad.ts': false },
-    { ...files, ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['F' + i + '.ts', ''])) },
+    { ...files, ...Object.fromEntries(Array.from({ length: 15 }, (_, i) => ['F' + i + '.ts', ''])) },
   ])
     assert.throws(() => validateFiles(f), /工程文件错误/)
 })

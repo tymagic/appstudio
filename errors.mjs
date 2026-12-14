@@ -58,6 +58,13 @@ export const catalog = [
     'engine.mjs · 规划范围',
   ],
   [
+    'SOURCE_001',
+    /工程文件重复或过多|工程模块数超限|未返回完整文件|工程文件错误/,
+    '工程文件不完整或超出限制，请重试生成',
+    'Incomplete project or file limit exceeded. Retry generation.',
+    'engine.mjs / check.mjs · 工程文件协议',
+  ],
+  [
     'PLAN_002',
     /规划格式无效/,
     '规划或验收步骤仍不完整，请查看诊断后重试。',

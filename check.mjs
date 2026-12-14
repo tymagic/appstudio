@@ -1,12 +1,13 @@
 // 工作台仅负责提交候选文件，编译和浏览器执行交给隔离验证进程。
 import http from 'node:http'
 import { spawn } from 'node:child_process'
+export const MAX_PROJECT_FILES = 16
 export function validateFiles(files) {
   const names = Object.keys(files || {})
   if (
     !names.includes('App.tsx') ||
     !names.includes('style.css') ||
-    names.length > 10 ||
+    names.length > MAX_PROJECT_FILES ||
     names.some(
       (n) =>
         (n !== 'style.css' && !/^[A-Za-z][A-Za-z0-9_]{0,35}\.tsx?$/.test(n)) || typeof files[n] !== 'string',

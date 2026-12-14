@@ -24,6 +24,9 @@ assert.equal(failure('版本冲突，已保留当前版本').code, 'DATA_002')
 import { catalog, failure } from '../../errors.mjs'
 assert.equal(new Set(catalog.map((row) => row[0])).size, catalog.length)
 for (const [msg, code] of [
+  ['工程文件重复或过多', 'SOURCE_001'],
+  ['工程模块数超限', 'SOURCE_001'],
+  ['未返回完整文件', 'SOURCE_001'],
   ['模型请求失败 402', 'MODEL_003'],
   ['混元请求失败 429', 'MODEL_001'],
   ['当前网络今日已达 8 次，明日重置', 'RATE_002'],
