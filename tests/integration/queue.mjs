@@ -321,17 +321,11 @@ try {
   await page.keyboard.press('Control+f')
   await page.waitForSelector('.find-widget.visible', { timeout: 4500 })
   await page.keyboard.press('Escape')
-  const shift = new DatabaseSync(db)
-  shift.exec('UPDATE attempts SET ts=ts-61000')
-  shift.close()
   await ui('恢复队列')
   await page.waitForFunction(
     () => document.querySelectorAll('.timeline').length === 3 && document.querySelector('#tools .primary'),
   )
   assert.equal(await page.locator('.queueRow').count(), 0)
-  const fixture = new DatabaseSync(db)
-  fixture.exec('UPDATE attempts SET ts=ts-61000')
-  fixture.close()
   await ui('圈选修改')
   const rect = await page.frameLocator('#screen iframe').locator('button').boundingBox({ timeout: 5000 })
   await page.mouse.move(rect.x + 9, rect.y + 9)
@@ -351,9 +345,6 @@ try {
   assert.equal(await page.locator('.regionCard textarea:visible').inputValue(), '加大按钮圆角，改成橙色')
   await shot('selection')
   await page.waitForTimeout(1900)
-  const beforeBatch = new DatabaseSync(db)
-  beforeBatch.exec('UPDATE attempts SET ts=ts-61000')
-  beforeBatch.close()
   await ui('提交')
   await page.waitForFunction(
     () => document.querySelectorAll('#history .timeline.passed').length === 3,

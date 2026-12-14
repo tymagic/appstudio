@@ -168,7 +168,7 @@ export function scheduler({
   reserve,
   generate,
   hy,
-  tooFast,
+  isSuggesting,
   fingerprint,
 }) {
   db.exec(`CREATE TABLE IF NOT EXISTS project_context(pid TEXT PRIMARY KEY,answers TEXT DEFAULT '{}',paused INTEGER DEFAULT 0,turn INTEGER DEFAULT 0);
@@ -329,7 +329,6 @@ export function scheduler({
       check(/^[a-f0-9]{48}$/.test(b.nonce), '请重新提交')
       const prior = get('SELECT pid,tid FROM agent_tasks WHERE tid=? AND owner=?', b.nonce, owner)
       if (prior) return prior
-      check(!tooFast('generation:' + client, 20), '请求太频繁，请稍后再试')
       const body = clean(b),
         q = prepare(owner, body, p)
       check(!body.seed || !pid, '模板仅支持新项目')
@@ -488,6 +487,7 @@ export function scheduler({
     if (
       busy ||
       active.size ||
+      isSuggesting() ||
       now() - (statSync('/tmp/studio-drain', { throwIfNoEntry: false })?.mtimeMs || 0) < 900000
     )
       return
@@ -536,17 +536,7 @@ export function scheduler({
             )
             run('UPDATE project_context SET turn=? WHERE pid=?', now(), pid)
           })
-          if (blocked) {
-            if (!blocked.includes('频繁')) throw Error(blocked)
-            run(
-              "UPDATE agent_tasks SET status='delayed',ready=?,note=? WHERE tid=?",
-              now() + 61000,
-              blocked,
-              tid,
-            )
-            notify(pid, tid, 'delayed')
-            continue
-          }
+          if (blocked) throw Error(blocked)
           active.set(pid, ctrl)
           notify(pid, tid, 'running')
           const beat = setInterval(

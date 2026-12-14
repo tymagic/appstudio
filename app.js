@@ -520,7 +520,7 @@ function drawQueue(s) {
         null,
         'event',
       )
-      if (task.status === 'delayed') el(current, 'small', '等待频率恢复，稍后自动继续')
+      if (task.status === 'delayed') el(current, 'small', '混元服务返回 429，稍后自动重试')
       if (task.status === 'question') {
         const card = el(current, 'section', undefined, null, 'ask')
 

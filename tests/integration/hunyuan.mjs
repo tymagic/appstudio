@@ -100,17 +100,17 @@ try {
   await stop()
   await start()
   const c = await session()
-  await c('create', await c('quote', { prompt }), 429)
+  await done(c, await c('create', await c('quote', { prompt }), 202))
   await c('quote', { prompt, local: true }, 400)
   assert.equal((await a('quota', {})).quota, null)
   await stop()
   const sql = new DatabaseSync(db)
   sql.exec(
-    'UPDATE attempts SET ts=0; UPDATE model_calls SET ts=0,tokens=200000; UPDATE runs SET settled=0,price=350000 WHERE id IN (SELECT id FROM model_calls)',
+    'UPDATE model_calls SET tokens=200000; UPDATE runs SET settled=0,price=350000 WHERE id IN (SELECT id FROM model_calls)',
   )
   const seed = sql.prepare('SELECT owner,network,day FROM attempts ORDER BY rowid LIMIT 1').get()
-  for (let i = 0; i < 6; i++)
-    sql.prepare('INSERT INTO attempts VALUES(?,?,?,0)').run(seed.owner, seed.network, seed.day)
+  for (let i = 0; i < 5; i++)
+    sql.prepare('INSERT INTO attempts VALUES(?,?,?,?)').run(seed.owner, seed.network, seed.day, Date.now())
   sql.close()
   await start()
   const d = a
@@ -131,7 +131,7 @@ try {
   assert.match(blocked.error, /全站今日已达 2000 次/)
   console.log('PASS ninth IP call, seventh session call, global daily limit')
   console.log(
-    'PASS Hy4 concurrency, idempotency, token cost, persisted IP burst, reject legacy mode and no lockout from pending costs or historical tokens',
+    'PASS Hy4 concurrency, idempotency, token cost, no per-minute model cap, reject legacy mode and no lockout from pending costs or historical tokens',
   )
 } finally {
   if (child?.exitCode === null && !child.killed) await stop()

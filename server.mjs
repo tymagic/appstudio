@@ -2,7 +2,7 @@
 import { quotaReader } from './quota.mjs'
 import { failure } from './errors.mjs'
 import { scheduler, assertScope, inspect, guardInput } from './queue.mjs'
-import { setTimeout as waitForRate } from 'node:timers/promises'
+import { setTimeout as waitForProbe } from 'node:timers/promises'
 import { buildApp, validateFiles } from './check.mjs'
 import { engineer, requestData, streamModel, sourceApp } from './engine.mjs'
 import { shell, policy } from './frame-html.mjs'
@@ -401,16 +401,9 @@ async function generate(
         if (round) {
           if (round >= q.rounds) throw Error('当前工程仅预留一次调用，修复未执行')
           const info = get('SELECT network FROM model_calls WHERE id=?', key)
-          // 修复可能跨越北京时间零点，等待限流窗口后按实际发起日期重新检查。
-          let day = modelDay()
-          let reason = callLimit(info.network, day)
-          if (reason === burstLimit) {
-            event('修复', '等待调用频率窗口恢复，随后继续复验')
-            await waitForRate(61000, undefined, { signal: controller.signal })
-            cancelled()
-            day = modelDay()
-            reason = callLimit(info.network, day)
-          }
+          // 修复可能跨越北京时间零点，按实际调用日核算。
+          const day = modelDay()
+          const reason = callLimit(day)
           if (reason) throw Error(reason + '，修复已暂停')
           run('INSERT INTO attempts VALUES(?,?,?,?)', owner, info.network, day, Date.now())
         }
@@ -566,29 +559,20 @@ db.exec(
 )
 // 生成、推荐、选区分析和修复共用日额度。历史调用只用于统计。
 const dailyCallLimit = 2000
-const burstLimit = '调用频繁，请 60 秒后重试'
 const modelDay = () => new Date(Date.now() + 28800000).toISOString().slice(0, 10)
-function callLimit(network, day) {
-  const cutoff = Date.now() - 60000
-  const stats = get(
-    'SELECT sum(day=?) today,sum(ts>? AND network=?) burst,sum(ts>?) rpm FROM attempts',
-    day,
-    cutoff,
-    network,
-    cutoff,
-  )
-  if (stats.today >= dailyCallLimit) return '全站今日已达 ' + dailyCallLimit + ' 次，明日重置'
-  return stats.burst >= 2 || stats.rpm >= 5 ? burstLimit : null
+function callLimit(day) {
+  const { today } = get('SELECT count(*) today FROM attempts WHERE day=?', day)
+  return today >= dailyCallLimit ? '全站今日已达 ' + dailyCallLimit + ' 次，明日重置' : null
 }
 const quota = quotaReader()
 let suggesting = false
 const recommendations = new Map()
 function takeCall(owner, network, day) {
   if (owner !== 'home') ideaAbort?.abort()
-  if (suggesting) return '模型调用频繁，请稍后重试'
+  if (suggesting) return '正在处理选区建议，请稍后重试'
   if (get("SELECT 1 FROM model_calls JOIN runs USING(id) WHERE status='进行中'"))
     return '混元正在处理其他任务，请稍后重试'
-  const reason = callLimit(network, day)
+  const reason = callLimit(day)
   if (reason) return reason
   run('INSERT INTO attempts VALUES(?,?,?,?)', owner, network, day, Date.now())
 }
@@ -763,7 +747,7 @@ const jobs = scheduler({
   reserve,
   generate,
   hy,
-  tooFast,
+  isSuggesting: () => suggesting,
   fingerprint,
 })
 const packed = new Map()
@@ -830,7 +814,7 @@ async function checkRegions(pid, res, useEdge) {
   check(/^[a-zA-Z0-9_-]{1,100}$/.test(record.id), '地区检测暂不可用')
   for (let i = 0; i < 12; i++) {
     if (res.destroyed) return
-    await waitForRate(i ? 1500 : 900, undefined, { signal })
+    await waitForProbe(i ? 1500 : 900, undefined, { signal })
     const result = await request('/' + record.id)
     const regions = (result.results || [])
       .filter(
@@ -1262,7 +1246,6 @@ function listen(pub) {
           const day = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10)
           const blocked = capacity(owner, p, day)
           if (blocked) return fail(blocked, 429)
-          if (tooFast('generation:' + client, 20)) return fail('当前网络每分钟最多 20 次生成', 429)
           if (
             !hy &&
             q.max &&

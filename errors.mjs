@@ -146,7 +146,7 @@ export const catalog = [
     /频繁|过快/,
     '请求过于频繁，请稍后重试',
     'Too many requests. Try again later.',
-    'server.mjs · tooFast、reserve 时间窗口',
+    'server.mjs · tooFast 站点、构建与探测请求保护',
   ],
   [
     'RATE_002',
