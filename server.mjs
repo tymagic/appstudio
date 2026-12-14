@@ -39,6 +39,11 @@ db.exec(
 const get = (s, ...p) => db.prepare(s).get(...p),
   run = (s, ...p) => db.prepare(s).run(...p),
   all = (s, ...p) => db.prepare(s).all(...p)
+// 老版本按私有约定保存，只有用户明确发布的新快照才允许跨会话读取。
+if (!all('PRAGMA table_info(library)').some((column) => column.name === 'shared'))
+  db.exec('ALTER TABLE library ADD COLUMN shared INTEGER NOT NULL DEFAULT 0')
+const visibleTemplate = (tid, owner) =>
+  get('SELECT source,prompt FROM library WHERE id=? AND (owner=? OR shared=1)', tid, owner)
 run("UPDATE runs SET status='中断，请重试' WHERE status='进行中'")
 const id = () => randomBytes(24).toString('hex'),
   secret = id(),
@@ -192,9 +197,7 @@ function quote(owner, b, project) {
   check(prompt && prompt.length <= 1200, '请输入 1–1200 字需求')
   check(!project?.draft, '请先验证或撤销手动草稿')
   const seed = b.seed || null
-  const template =
-    seed &&
-    (presets.find((x) => x.id === seed) || get('SELECT * FROM library WHERE id=? AND owner=?', seed, owner))
+  const template = seed && (presets.find((x) => x.id === seed) || visibleTemplate(seed, owner))
   check(!seed || (template && !project && !target), '模板不可用')
   const base = project?.source ? JSON.parse(project.source) : template ? JSON.parse(template.source) : null
   const edit =
@@ -420,7 +423,7 @@ async function generate(
     else if (base) event('初始化', '已加载项目源码 · 版本 ' + q.rev)
     else event('初始化', '项目已就绪，已整理本轮需求')
     if (q.target) event('初始化', '已载入本轮圈选范围和修改要求')
-    if (q.max) event('初始化', '已核对本轮预估费用上限并登记用量预留')
+    if (q.max) event('初始化', '已登记本轮模型用量预留')
     if (resume?.restoredBlank) event('初始化', '检测到旧补丁清空文件，已取回该批修改前的完整工程')
     if (resume?.restoredEntry) event('初始化', '已恢复本轮首次入口失败前的源码，重新检查依赖与编译')
     if (prefix) event('执行', '从已保存的代码断点继续')
@@ -1038,7 +1041,7 @@ function listen(pub) {
               )
             return send({ site: preview, hy })
           }
-          if (path === '/' || path === '/?tab=mine')
+          if (path === '/' || path === '/?tab=mine' || path === '/?tab=community')
             return send(
               prefix
                 ? Buffer.from(
@@ -1131,8 +1134,21 @@ function listen(pub) {
         if (op === 'templates')
           return send([
             ...presets,
-            ...all('SELECT id,title,prompt,source FROM library WHERE owner=? ORDER BY rowid DESC', owner),
+            // 广场只加载卡片信息，预览时再按权限读取单份源码。
+            ...all(
+              `SELECT id,title,prompt,shared,owner=? AS mine,
+                json_extract(source,'$.header.title') AS heading,
+                json_extract(source,'$.header.color') AS color
+              FROM library WHERE owner=? OR shared=1 ORDER BY rowid DESC`,
+              owner,
+              owner,
+            ),
           ])
+        if (op === 'template-preview') {
+          const template = visibleTemplate(b.id, owner)
+          check(template, '模板不可用')
+          return send({ source: template.source })
+        }
         if (op === 'template-save') {
           const streaming = req.headers.accept === 'application/x-ndjson'
           const step = (index, detail) => {
@@ -1211,7 +1227,15 @@ function listen(pub) {
           available()
           if (res.destroyed) return
           const tid = id()
-          run('INSERT INTO library VALUES(?,?,?,?,?)', tid, owner, title, prompt, source)
+          run(
+            'INSERT INTO library(id,owner,title,prompt,source,shared) VALUES(?,?,?,?,?,?)',
+            tid,
+            owner,
+            title,
+            prompt,
+            source,
+            b.publish === true ? 1 : 0,
+          )
           const saved = { id: tid, masked, title }
           return streaming ? res.end(JSON.stringify(saved) + '\n') : send(saved)
         }

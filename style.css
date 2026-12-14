@@ -1404,43 +1404,6 @@ aside:has(.ask) .composer textarea:placeholder-shown {
 .versionRow button {
   white-space: nowrap;
 }
-.tokens {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-weight: 550;
-  color: #394764;
-}
-.composer button.tokenHelp {
-  border-radius: 50%;
-  font: 600 11px/16px system-ui;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  color: #53648c;
-  flex: none;
-}
-.tokenTip:not([hidden]) {
-  display: grid;
-  gap: 6px;
-  position: fixed;
-  z-index: 1001;
-  max-height: 80dvh;
-  overflow: auto;
-  width: min(320px, calc(100vw - 20px));
-  padding: 13px 15px;
-  background: #222834;
-  color: #f5f7fc;
-  border-radius: 12px;
-  text-align: left;
-  font-size: 12px;
-  font-weight: 400;
-  box-shadow: 0 8px 24px #181e3026;
-}
-.composer nav #msg:has(.tokens) {
-  flex-basis: 100%;
-}
-
 .templateDialog {
   width: min(450px, 93vw);
   padding: 23px;

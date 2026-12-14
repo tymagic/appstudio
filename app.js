@@ -79,73 +79,6 @@ async function refreshQuota() {
     if (ticket === quotaTicket) paintQuota(null)
   }
 }
-function tokenHint(label, e) {
-  const fmt = (v) => v.toLocaleString('zh-CN')
-  const line = el(
-    label,
-    'span',
-    '预计 ' + fmt(e.inputLow + e.outputLow) + '–' + fmt(e.inputHigh + e.outputHigh) + ' Tokens',
-    null,
-    'tokens',
-  )
-  const help = el(line, 'button', '?', null, 'tokenHelp')
-  help.type = 'button'
-  help.setAttribute('aria-label', '查看 Token 估算依据')
-  const tip = el(line, 'span', undefined, null, 'tokenTip')
-  tip.id = 'tokenTip'
-  tip.setAttribute('role', 'tooltip')
-  tip.hidden = true
-  help.setAttribute('aria-describedby', tip.id)
-  el(tip, 'b', '首轮生成估算')
-  el(
-    tip,
-    'span',
-    '输入约 ' +
-      fmt(e.inputLow) +
-      '–' +
-      fmt(e.inputHigh) +
-      ' Tokens。需求、系统提示、选区和已有源码合计约 ' +
-      fmt(e.bytesIn) +
-      ' 字节（含 1,024 字节预留），按每 Token 约 1–4 字节粗估。',
-  )
-  el(
-    tip,
-    'span',
-    '输出按 ' +
-      fmt(e.outputLow) +
-      '–' +
-      fmt(e.outputHigh) +
-      ' Tokens 估算。首轮区间不含自动修复，预估费用上限另计最多 ' +
-      e.repairs +
-      ' 次修复。实际用量以模型回执为准。',
-  )
-  function show() {
-    tip.hidden = false
-    const r = help.getBoundingClientRect()
-    tip.style.left = Math.max(10, Math.min(innerWidth - tip.offsetWidth - 10, r.left - 28)) + 'px'
-    tip.style.top =
-      Math.max(
-        8,
-        r.top > tip.offsetHeight + 14
-          ? r.top - tip.offsetHeight - 8
-          : Math.min(innerHeight - tip.offsetHeight - 8, r.bottom + 8),
-      ) + 'px'
-  }
-  help.onpointerenter = show
-  help.onfocus = show
-  help.onclick = show
-  help.onpointerleave = () => {
-    if (document.activeElement !== help) tip.hidden = true
-  }
-  help.onblur = () => (tip.hidden = true)
-  help.onkeydown = (ev) => {
-    if (ev.key === 'Escape') {
-      ev.stopPropagation()
-      tip.hidden = true
-      help.blur()
-    }
-  }
-}
 async function inspiration(input) {
   try {
     const { items } = await api('ideas', {})
@@ -210,7 +143,7 @@ function composer(p, compact) {
     }
   }
   let q
-  async function estimate() {
+  async function prepareRequest() {
     const v = ++seq
     q = null
     submit.disabled = sending
@@ -220,7 +153,7 @@ function composer(p, compact) {
       return
     }
     const b = { prompt: input.value, seed, pid: state?.pid, rev: target ? selectionRev : state?.rev, target }
-    label.textContent = '安全检测与估算中…'
+    label.textContent = '安全检测中…'
     try {
       const result = await api('prepare', b)
       if (v !== seq) return
@@ -228,19 +161,9 @@ function composer(p, compact) {
       label.textContent = q.questions?.length
         ? '需确认实现方式 · 暂不调用模型'
         : q.later
-          ? '加入队列 · 执行前重新估算'
-          : q.max
-            ? q.model +
-              ' · 预计 ' +
-              money(q.low) +
-              '–' +
-              money(q.high) +
-              ' · 预估上限 ' +
-              money(q.max) +
-              (hy ? '（以云端账单为准）' : '')
-            : '模型费用 ¥0 · ' + q.goal
+          ? '加入队列 · 等待执行'
+          : '已通过安全检测'
       label.removeAttribute('title')
-      if (q.estimate) tokenHint(label, q.estimate)
       return q
     } catch (err) {
       if (v === seq) {
@@ -267,7 +190,7 @@ function composer(p, compact) {
     q = null
     submit.disabled = false
     clearTimeout(timer)
-    timer = setTimeout(estimate, 550)
+    timer = setTimeout(prepareRequest, 550)
   }
   input.onkeydown = (e) => {
     if (!e.isComposing && e.key === 'Enter' && !e.shiftKey) {
@@ -286,22 +209,20 @@ function composer(p, compact) {
       note('请先保存验证或撤销草稿')
       return
     }
-    const job = await estimate()
+    const job = await prepareRequest()
     if (!job || job.prompt !== input.value.trim() || (job.target || null) !== (target || null)) return
     if (
       (target || job.max) &&
       !job.questions?.length &&
       !confirm(
         (job.max && hy
-          ? 'DeepSeek按标价估算，实际费用以云端账单为准。需求和已有源码将提交腾讯云，请勿输入敏感信息。\n'
+          ? '调用 DeepSeek 可能产生费用。需求和已有源码将提交腾讯云，请勿输入敏感信息。\n'
           : '') +
           '修改范围：' +
           (names[target] || target || '当前项目') +
           '\n' +
           job.prompt +
-          '\n本轮预估上限 ' +
-          money(job.max) +
-          '，确认执行？',
+          '\n确认执行？',
       )
     )
       return
@@ -482,7 +403,7 @@ function drawQueue(s) {
         : first?.status === 'question'
           ? '等待确认实现方式'
           : first?.status === 'approval'
-            ? '等待确认费用'
+            ? '等待确认执行'
             : first
               ? '正在准备需求'
               : '等待生成',
@@ -549,7 +470,7 @@ function drawQueue(s) {
         ask
           ? '已检查平台支持范围，请确认实现方式。'
           : approval
-            ? '已更新需求和费用估算，确认后开始生成。'
+            ? '已更新需求，确认后开始生成。'
             : '正在等待执行资源，尚未开始生成。',
         null,
         'event',
@@ -593,14 +514,8 @@ function drawQueue(s) {
       }
       if (task.status === 'approval') {
         const card = el(current, 'section', undefined, null, 'ask')
-        el(card, 'b', '产品经理 · 请确认最新估算')
-        el(
-          card,
-          'p',
-          '将使用最新源码和已确认需求，提交腾讯云 TokenHub。标价估算上限 ' +
-            money(task.cap) +
-            '，以云端账单为准。请勿提交隐私信息。',
-        )
+        el(card, 'b', '产品经理 · 请确认本轮需求')
+        el(card, 'p', '将使用最新源码和已确认的需求调用腾讯云 TokenHub，可能产生费用。请勿提交敏感信息。')
         btn(card, '取消任务', () => action('remove', task))
         btn(card, '确认并开发', () => action('approve', task, { max: task.cap }), 'primary')
       }
@@ -1084,16 +999,13 @@ function openSelection() {
       dock.inert = true
       rows.inert = true
       try {
-        status.textContent = '安全检查与费用估算中…'
+        status.textContent = '安全检查中…'
         const job = await api('prepare', { pid, rev, prompt, target })
         if (job.later || job.questions?.length) {
           status.textContent = '请先处理队列或明确可支持的网页修改'
           return
         }
-        if (
-          !confirm('提交 ' + items.length + ' 处修改，合并为一个版本。预估费用上限 ' + money(job.max) + '。')
-        )
-          return
+        if (!confirm('提交 ' + items.length + ' 处修改，合并为一个版本，确认提交？')) return
         await api('enqueue', job)
         close(true)
         await refresh(pid)
@@ -1676,11 +1588,15 @@ async function save() {
 }
 function templateDialog(s) {
   const dialog = el(document.body, 'dialog', undefined, null, 'templateDialog')
-  dialog.setAttribute('aria-label', '存为模板')
+  dialog.setAttribute('aria-label', '发布到模板广场')
   const header = el(dialog, 'div', undefined, null, 'templateTop')
-  el(header, 'h2', '存为模板')
+  el(header, 'h2', '发布到模板广场')
   const close = btn(header, '关闭', () => dialog.close())
-  const intro = el(dialog, 'p', '保存到「我的模板」，仅当前浏览器会话可见。原项目保持不变。')
+  const intro = el(
+    dialog,
+    'p',
+    '所有访客都能查看和克隆模板的提示词与源码。发布的是当前版本的独立副本，原项目保持私有。',
+  )
   const form = el(dialog, 'form')
   const name = el(el(form, 'label', '模板名称'), 'input')
   name.maxLength = 36
@@ -1693,7 +1609,7 @@ function templateDialog(s) {
   el(form, 'small', '自动替换常见邮箱、手机号和身份证号。请自行核对姓名、地址和其他私密内容。')
   const flow = el(dialog, 'ol', undefined, null, 'templateFlow')
   flow.hidden = true
-  const stages = ['个人信息脱敏', '敏感凭据检查', '构建与安全校验', '保存到我的模板']
+  const stages = ['个人信息脱敏', '敏感凭据检查', '构建与安全校验', '发布至模板广场']
   const rows = stages.map((name, i) => {
     const item = el(flow, 'li')
     const icon = el(item, 'span', String(i + 1))
@@ -1705,8 +1621,8 @@ function templateDialog(s) {
   const info = el(dialog, 'p', undefined, null, 'templateStatus')
   info.setAttribute('role', 'status')
   const actions = el(dialog, 'nav')
-  const submit = el(actions, 'button', '开始保存', null, 'primary')
-  const view = btn(actions, '查看我的模板 ↗', () => location.assign('./?tab=mine'))
+  const submit = el(actions, 'button', '确认公开发布', null, 'primary')
+  const view = btn(actions, '查看模板广场 ↗', () => location.assign('./?tab=community'))
   view.hidden = true
   let busy = false,
     index = 0
@@ -1744,6 +1660,7 @@ function templateDialog(s) {
         body: JSON.stringify({
           pid: s.pid,
           rev: s.rev,
+          publish: true,
           title: name.value.trim(),
           prompt: promptBox.value.trim(),
         }),
@@ -1774,22 +1691,22 @@ function templateDialog(s) {
           paint(
             index,
             'running',
-            ['扫描模板副本…', '检查疑似密钥和密码…', '在隔离环境中验证…', '正在写入模板库…'][index],
+            ['扫描模板副本…', '检查疑似密钥和密码…', '在隔离环境中验证…', '正在发布到模板广场…'][index],
           )
         }
       }
-      if (!result) throw Error('连接中断，请先检查「我的模板」')
-      paint(3, 'done', '已保存 · 仅自己可见')
-      intro.textContent = '「' + result.title + '」已加入我的模板'
+      if (!result) throw Error('连接中断，请先检查模板广场')
+      paint(3, 'done', '已发布 · 所有人可见')
+      intro.textContent = '「' + result.title + '」已发布到模板广场'
       info.textContent = '可直接克隆，或编辑提示词后创建新项目。'
       submit.hidden = true
       view.hidden = false
-      note('模板已保存')
+      note('模板已公开发布')
     } catch (err) {
       paint(index, 'error', '未完成')
       info.textContent = err.message
       form.hidden = false
-      submit.textContent = '重新保存'
+      submit.textContent = '重新公开发布'
     } finally {
       busy = false
       close.disabled = false
@@ -1951,16 +1868,7 @@ function controls(s) {
       nav,
       '继续',
       async () => {
-        if (
-          !confirm(
-            '从停止位置继续，保留已有代码。包含最多 ' +
-              MAX_REPAIRS +
-              ' 次修复，本轮预估费用上限 ' +
-              money(max) +
-              '。',
-          )
-        )
-          return
+        if (!confirm('从停止位置继续，保留已有代码。包含最多 ' + MAX_REPAIRS + ' 次修复，确认继续？')) return
         await api('continue', { pid: s.pid, rev: s.rev, trace, max })
         await refresh(s.pid)
       },
@@ -1995,7 +1903,7 @@ function controls(s) {
     await refresh(s.pid)
   }
   if (s.source)
-    btn(nav, '存为模板', () => {
+    btn(nav, '发布到模板广场', () => {
       if (dirty || s.draft || saving) return note('请先保存并验证草稿')
       templateDialog(s)
     })
@@ -2062,17 +1970,7 @@ async function refresh(pid) {
           null,
           'failureDetail',
         )
-      else
-        el(
-          chat,
-          'small',
-          r.status +
-            ' · ' +
-            (events[0]?.max ? '预计 ' + money(events[0].low) + '–' + money(events[0].high) + ' / ' : '') +
-            cost +
-            ' · ' +
-            r.trace,
-        )
+      else el(chat, 'small', r.status + ' · ' + cost + ' · ' + r.trace)
       if (!s.active && r === run && s.queue.repair?.trace === r.trace) {
         const retry = btn(
           chat,
@@ -2087,9 +1985,7 @@ async function refresh(pid) {
               !confirm(
                 '从失败源码继续验证，最多再调用DeepSeek修复 ' +
                   MAX_REPAIRS +
-                  ' 次，预估上限 ' +
-                  money(max) +
-                  '。成功后保存新版本并继续待处理队列。',
+                  ' 次。成功后保存新版本并继续待处理队列。',
               )
             )
               return
@@ -2199,7 +2095,8 @@ function highlight(ev) {
 }
 async function marketplace(wrap) {
   let catalog = await api('templates', {}),
-    category = new URLSearchParams(location.search).get('tab') === 'mine' ? '我的模板' : '全部'
+    category =
+      { mine: '我的模板', community: '社区模板' }[new URLSearchParams(location.search).get('tab')] || '全部'
   const top = el(wrap, 'div', undefined, null, 'heading')
   el(top, 'h2', '模板广场')
   const search = el(top, 'input')
@@ -2207,7 +2104,7 @@ async function marketplace(wrap) {
   search.type = 'search'
   const cats = el(wrap, 'nav', undefined, null, 'categories')
   const gallery = el(wrap, 'div', undefined, null, 'cards')
-  for (const cat of ['全部', 'PC 网页', 'Web H5', '我的模板'])
+  for (const cat of ['全部', 'PC 网页', 'Web H5', '社区模板', '我的模板'])
     btn(cats, cat, () => {
       category = cat
       draw()
@@ -2232,10 +2129,19 @@ async function marketplace(wrap) {
   }
   async function use(t, prompt = t.prompt) {
     const q = await api('prepare', { prompt, seed: t.id })
-    if (q.max && !confirm('本次模型预估费用上限 ' + money(q.max) + '，确认继续？')) return
+    if (q.max && !confirm('将再次调用模型，确认继续？')) return
     await stream(q)
   }
-  function preview(t) {
+  async function preview(t) {
+    let source = t.source
+    if (!source) {
+      try {
+        source = (await api('template-preview', { id: t.id })).source
+      } catch (err) {
+        note(err.message)
+        return
+      }
+    }
     const dlg = el(
       document.body,
       'dialog',
@@ -2270,17 +2176,17 @@ async function marketplace(wrap) {
     })
     dlg.onclose = () => dlg.remove()
     dlg.showModal()
-    render(JSON.parse(t.source), 'sandbox-' + t.id, panel)
+    render(JSON.parse(source), 'sandbox-' + t.id, panel)
   }
   function draw() {
     gallery.replaceChildren()
     Array.from(cats.children).forEach((n) => n.classList.toggle('active', n.textContent === category))
     for (const t of catalog) {
-      const app = JSON.parse(t.source),
-        h = app.header,
-        type = h.type,
-        own = !t.id.startsWith('preset-')
-      if (category !== '全部' && (category === '我的模板' ? !own : category !== t.group)) continue
+      const h = t.source ? JSON.parse(t.source).header : { title: t.heading || t.title, color: t.color },
+        type = h.type || 'community',
+        own = !!t.mine,
+        group = t.shared ? '社区模板' : t.group
+      if (category !== '全部' && (category === '我的模板' ? !own : category !== group)) continue
       if (!(t.title + t.prompt + h.title).toLowerCase().includes(search.value.trim().toLowerCase())) continue
       const card = el(gallery, 'article', undefined, null, 'card')
       const thumb = btn(card, '', () => preview(t), 'thumb ' + type)
@@ -2298,7 +2204,7 @@ async function marketplace(wrap) {
       el(thumb, 'span', '交互预览 ↗')
       const title = el(card, 'div', undefined, null, 'heading')
       el(title, 'h3', t.title)
-      el(title, 'small', own ? '我的模板' : t.group)
+      el(title, 'small', own ? (t.shared ? '我发布的 · 公开' : '仅自己可见') : group)
       const actions = el(card, 'nav')
       btn(actions, '直接使用', () => use(t))
       btn(actions, '编辑提示词', () => edit(t), 'quiet')
@@ -2306,9 +2212,13 @@ async function marketplace(wrap) {
       if (own)
         btn(
           actions,
-          '移除',
+          t.shared ? '撤下' : '移除',
           async () => {
-            if (confirm('移除这个模板？已创建的项目将保留。')) {
+            if (
+              confirm(
+                t.shared ? '从模板广场撤下？已克隆的项目将保留。' : '移除这个模板？已创建的项目将保留。',
+              )
+            ) {
               await api('template-remove', { id: t.id })
               catalog = catalog.filter((x) => x.id !== t.id)
               draw()
@@ -2321,9 +2231,9 @@ async function marketplace(wrap) {
       el(
         gallery,
         'p',
-        category === '我的模板' ? '在工作台点击「存为模板」即可在此复用。' : '未找到匹配的模板。',
+        category === '我的模板' ? '在工作台点击「发布到模板广场」即可在此复用。' : '未找到匹配的模板。',
       )
   }
   draw()
-  if (category === '我的模板') top.scrollIntoView({ block: 'start' })
+  if (category !== '全部') top.scrollIntoView({ block: 'start' })
 }

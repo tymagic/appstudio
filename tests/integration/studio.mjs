@@ -112,6 +112,23 @@ try {
   assert(!(await post('templates', {}, 200, other)).some((t) => t.id === saved.id))
   await post('quote', { seed: saved.id, prompt: '自定义画廊' }, 400, other)
   await post('template-remove', { id: saved.id }, 400, other)
+  await post('template-preview', { id: saved.id }, 400, other)
+  const shared = await post('template-save', {
+    ...ref,
+    rev: original.rev,
+    title: '公开模板',
+    prompt: '公开画廊',
+    publish: true,
+  })
+  const listing = (await post('templates', {}, 200, other)).find((t) => t.id === shared.id)
+  assert.equal(listing.mine, 0)
+  assert(!('owner' in listing || 'source' in listing))
+  assert.equal((await post('template-preview', { id: shared.id }, 200, other)).source, original.source)
+  await post('quote', { seed: shared.id, prompt: '公开画廊' }, 200, other)
+  await post('template-remove', { id: shared.id }, 400, other)
+  await post('template-remove', { id: shared.id })
+  await post('template-preview', { id: shared.id }, 400, other)
+  await post('quote', { seed: shared.id, prompt: '公开画廊' }, 400, other)
   const copy = await post('quote', { seed: saved.id, prompt: '自定义画廊' })
   const response = await fetch(origin + '/api/create', {
     method: 'POST',
