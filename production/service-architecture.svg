@@ -38,7 +38,7 @@
 <rect x="442" y="353" width="5" height="24" rx="2" fill="#2458C6" stroke="none" stroke-width="1.5"/>
 <text x="459" y="373" font-size="22" font-weight="700" text-anchor="start" fill="#132942">工作流编排服务</text>
 <text x="444" y="403" font-size="16" font-weight="600" text-anchor="start" fill="#2458C6">Go  ·  Temporal Go SDK</text>
-<text x="444" y="440" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">工作流、澄清、超时与幂等</text>
+<text x="444" y="440" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">校验依赖、匹配角色、控制并发</text>
 <text x="444" y="468" font-size="17" font-weight="400" text-anchor="start" fill="#455D76">停止与续写、最多20轮修复</text>
 <rect x="796" y="338" width="340" height="152" rx="16" fill="white" stroke="#D8E2EF" stroke-width="1.5"/>
 <rect x="814" y="353" width="5" height="24" rx="2" fill="#2458C6" stroke="none" stroke-width="1.5"/>
@@ -59,7 +59,7 @@
 <rect x="52" y="532" width="1456" height="78" rx="14" fill="#EDE9FC" stroke="#D2C8F3" stroke-width="1.5"/>
 <text x="78" y="566" font-size="22" font-weight="700" text-anchor="start" fill="#6749BA">Temporal 服务与业务事件</text>
 <text x="78" y="591" font-size="16" font-weight="400" text-anchor="start" fill="#6749BA">工作流历史独立持久化</text>
-<text x="402" y="565" font-size="19" font-weight="600" text-anchor="start" fill="#132942">任务发件箱 → 启动工作流 → Temporal 任务队列 → Activity Worker</text>
+<text x="402" y="565" font-size="19" font-weight="600" text-anchor="start" fill="#132942">发件箱启动工作流 → Go 选定角色与队列 → Temporal 投递 → Worker 加载角色</text>
 <text x="402" y="591" font-size="16" font-weight="400" text-anchor="start" fill="#455D76">业务事件独立投递  /  代码增量  /  验证结果  /  发布进度  /  按事件 ID 去重</text>
 <path d="M222 612V649" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <path d="M594 612V649" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)" marker-start="url(#m3)"/>
@@ -94,10 +94,10 @@
 <path d="M594 803V831" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <rect x="52" y="832" width="1456" height="385" rx="18" fill="#EDE9FC" stroke="#D2C8F3" stroke-width="1.5"/>
 <text x="78" y="871" font-size="23" font-weight="700" text-anchor="start" fill="#132942">多 Agent 协作  /  完整生成路径</text>
-<text x="1478" y="871" font-size="17" font-weight="500" text-anchor="end" fill="#6749BA">Temporal 校验依赖与预算后派发任务，箭头表示制品与诊断传递。</text>
+<text x="1478" y="871" font-size="17" font-weight="500" text-anchor="end" fill="#6749BA">Go 编排服务校验依赖与预算，Temporal 调度执行。箭头表示制品与诊断传递。</text>
 <rect x="76" y="974" width="225" height="89" rx="12" fill="white" stroke="#D2C8F3" stroke-width="1.5"/>
 <text x="188.5" y="1009" font-size="20" font-weight="700" text-anchor="middle" fill="#6749BA">Supervisor · 协调</text>
-<text x="188.5" y="1039" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">选择路径与分配子任务</text>
+<text x="188.5" y="1039" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">建议路径与任务分工</text>
 <rect x="345" y="974" width="197" height="89" rx="12" fill="white" stroke="#D2C8F3" stroke-width="1.5"/>
 <text x="443.5" y="1009" font-size="20" font-weight="700" text-anchor="middle" fill="#6749BA">规划 Agent</text>
 <text x="443.5" y="1039" font-size="16" font-weight="400" text-anchor="middle" fill="#455D76">需求与验收标准</text>

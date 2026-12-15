@@ -10,6 +10,7 @@ for (const file of [
   'ROLE-PROMPTS.md',
   'OPERATIONS.md',
   'production/README.md',
+  'production/agent-routing.md',
 ]) {
   test(file + ' 的本地文档、源码和截图链接均可解析', () => {
     const text = readFileSync(file, 'utf8')

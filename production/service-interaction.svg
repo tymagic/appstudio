@@ -80,7 +80,7 @@
 <text x="778.0" y="711" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">幂等预留预算</text>
 <rect x="35" y="739" width="1490" height="49" rx="10" fill="#DCE7F7" stroke="none" stroke-width="1.5"/>
 <text x="57" y="771" font-size="20" font-weight="700" text-anchor="start" fill="#132942">02   多 Agent 协作与恢复</text>
-<text x="1500" y="771" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">各 Agent 独立调用模型。设计和验证用例并行，时序图将两条分支分行展示。</text>
+<text x="1500" y="771" font-size="16" font-weight="400" text-anchor="end" fill="#455D76">Go 选角色和队列，Worker 领取后加载角色。设计与用例并行，两条分支分行展示。</text>
 <path d="M683 832H1064" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <rect x="680" y="829" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
 <rect x="800.9921875" y="802" width="145.015625" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
@@ -104,11 +104,11 @@
 <path d="M1064 1072H683" stroke="#2458C6" fill="none" stroke-width="2"  marker-end="url(#m1)"/>
 <rect x="1061" y="1069" width="6" height="6" rx="3" fill="#2458C6" stroke="none" stroke-width="1.5"/>
 <rect x="724.4921875" y="1042" width="298.015625" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="873.5" y="1061" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">Supervisor 提交任务依赖与角色预算</text>
+<text x="873.5" y="1061" font-size="17" font-weight="500" text-anchor="middle" fill="#2458C6">Supervisor 建议分工、依赖与预算</text>
 <path d="M683 1120H1064" stroke="#6749BA" fill="none" stroke-width="2"  stroke-dasharray="7 6" marker-end="url(#m3)"/>
 <rect x="680" y="1117" width="6" height="6" rx="3" fill="#6749BA" stroke="none" stroke-width="1.5"/>
-<rect x="802.5" y="1090" width="142.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
-<text x="873.5" y="1109" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">派发规划 Agent</text>
+<rect x="750.5" y="1090" width="246" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
+<text x="873.5" y="1109" font-size="17" font-weight="500" text-anchor="middle" fill="#6749BA">校验后派发给 Planner</text>
 <path d="M1064 1168H683" stroke="#007467" fill="none" stroke-width="2"  marker-end="url(#m2)"/>
 <rect x="1061" y="1165" width="6" height="6" rx="3" fill="#007467" stroke="none" stroke-width="1.5"/>
 <rect x="787.0" y="1138" width="173.0" height="26" rx="6" fill="#F6F8FC" stroke="none" stroke-width="1.5"/>
